@@ -1,0 +1,106 @@
+{
+  "data_version": "20251225-5",
+  "files": [
+    {
+      "file": "base-0-elev.bin",
+      "bytes": 2578407,
+      "sha256": "f50a3166f770e011a0dad8c9c1e170986bfbc6504427f86d857574bd1c36dbc0"
+    },
+    {
+      "file": "base-1-elev.bin",
+      "bytes": 2253967,
+      "sha256": "f2948d64746e9abec268067b89e5e1296a6dc6c2c47210f0fca4cca05fe80314"
+    },
+    {
+      "file": "base-2-elev.bin",
+      "bytes": 1683340,
+      "sha256": "cc3049297f75e1da8032fff78a3cce7671dfd7ade957a6689e426c566786612a"
+    },
+    {
+      "file": "base-3-elev.bin",
+      "bytes": 1994837,
+      "sha256": "2cce52a3354f93a73155c200752b7febb70ee6e70f92de8a852ae2737373b73c"
+    },
+    {
+      "file": "base-4-elev.bin",
+      "bytes": 1588692,
+      "sha256": "5ee36b20819aa1489b1b78363cd97fe8b91a55cf5561be10818e1e18065e40db"
+    },
+    {
+      "file": "base-5-elev.bin",
+      "bytes": 2436734,
+      "sha256": "e274b2f6eb0f79ddcff8421457081fbcbb10eceb15582ae5b1e6c9080f58bb4b"
+    },
+    {
+      "file": "base-6-elev.bin",
+      "bytes": 1919885,
+      "sha256": "4677fc3c00dbd3a9acd280a86cb063d9865977a60733689d19304adbd9301395"
+    },
+    {
+      "file": "base-7-elev.bin",
+      "bytes": 2366327,
+      "sha256": "11e9f01687737af65f2ec065213ea593b425034baf7d710c83caea7478348d8f"
+    },
+    {
+      "file": "base-8-elev.bin",
+      "bytes": 2099456,
+      "sha256": "f1f8426740e977a3623ae8c45d0449f3b48659ba93aba9d3c85805f961540b76"
+    },
+    {
+      "file": "base-9-elev.bin",
+      "bytes": 3032525,
+      "sha256": "7c9e2fdeb686ca1fea1c8edb133e9f207829ecdd9a89adf932e080e91742b10d"
+    },
+    {
+      "file": "city-0.bin",
+      "bytes": 6211307,
+      "sha256": "c97d6230b0d495d2ccf652177f57103ead0fa5761a884df62cfd007d07cb18da"
+    },
+    {
+      "file": "city-1.bin",
+      "bytes": 7334033,
+      "sha256": "418f4736ed9ffae3bd82fe19d65a0294031f56581650f0973d7a574b37c6f6cd"
+    },
+    {
+      "file": "city-2.bin",
+      "bytes": 3481552,
+      "sha256": "8a193e3d5ee5dea55e3376f296968a1d17b8d6c73ecf0783415feb06d8c20fdc"
+    },
+    {
+      "file": "city-3.bin",
+      "bytes": 4150298,
+      "sha256": "606180ff5fdf308309e1f7fcbbc6cc2a7b7de97f95eff2b523c32f344ef8b07b"
+    },
+    {
+      "file": "city-4.bin",
+      "bytes": 6258230,
+      "sha256": "f990fb5e6e9f4a6c3474870fdc3f9dac8630a327c29525a5d034993c361d0f17"
+    },
+    {
+      "file": "city-5.bin",
+      "bytes": 5684340,
+      "sha256": "d2a0d0e86a5ce3c3ce0a4c84efbba63582a8504d85059e0c68b1bbbc6ae6ef43"
+    },
+    {
+      "file": "city-6.bin",
+      "bytes": 3683964,
+      "sha256": "744c1bc730e62602f239f110a0606ab79b73d589fe21f58c5b28df42619951bd"
+    },
+    {
+      "file": "city-7.bin",
+      "bytes": 7933390,
+      "sha256": "f5a722d1feb83e00b0bf561a58519404f735ed24a833062570af58f843e1e3e2"
+    },
+    {
+      "file": "city-8.bin",
+      "bytes": 5168484,
+      "sha256": "3a0e8ac2f45170124c845df48c8b5f02eb45377e34733fb9d08adaad35550179"
+    },
+    {
+      "file": "city-9.bin",
+      "bytes": 5094039,
+      "sha256": "a2b9a68a87e7a99acd5d42782e07b8e1ed44d0bcdca297fe175f05580e4e8170"
+    }
+  ],
+  "total_bytes": 76953807
+}
