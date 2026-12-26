@@ -20,7 +20,7 @@
 ## 运行方式
 
 - 在线：GitHub Pages 打开即用，`https://wenfeng-tech.github.io/cityscope/`
-- 单文件：到 Releases 下载 `CityScope-GitHub版.html`，双击打开（需联网拉取数据）
+- 单文件：到 Releases 下载 `CityScope-GitHub.html`，双击打开（需联网拉取数据）
 - 本地整包：把仓库克隆或下载下来，用任意静态服务器打开根目录（如 `python3 -m http.server`）
 
 ## 数据与版本
