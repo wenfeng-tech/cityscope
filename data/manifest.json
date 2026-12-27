@@ -1,5 +1,5 @@
 {
-  "data_version": "20251225-5",
+  "data_version": "20251227-1",
   "files": [
     {
       "file": "base-0-elev.bin",
@@ -53,8 +53,8 @@
     },
     {
       "file": "city-0.bin",
-      "bytes": 6211307,
-      "sha256": "c97d6230b0d495d2ccf652177f57103ead0fa5761a884df62cfd007d07cb18da"
+      "bytes": 8975228,
+      "sha256": "d5beba189acf7236772a0c0f87d03d8bdee723400f7d1ec385e5cb65c14213e2"
     },
     {
       "file": "city-1.bin",
