@@ -58,86 +58,6 @@ button{font-family:inherit}
 #topnav nav button:hover{color:var(--blue)}
 #topnav nav .ntxt{width:auto;flex:none;padding:0;display:inline;text-align:inherit}
 
-/* ---------- data board page (independent full page) ---------- */
-#boardPage{display:none;position:fixed;inset:0;z-index:30;overflow-y:auto;
-  background:linear-gradient(150deg,#F8FBFE 0%,var(--bg) 55%,var(--bg2) 100%)}
-.dbHead{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:12px;
-  background:rgba(255,255,255,.92);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);
-  padding:10px 20px;box-shadow:0 1px 12px rgba(18,52,96,.05)}
-.dbHead h2{font-size:19px;margin:0;color:var(--ink);letter-spacing:.1em}
-#boardBack{width:36px;height:36px;flex:none;border:0;border-radius:10px;display:flex;align-items:center;justify-content:center;
-  background:var(--blue);color:#fff;box-shadow:0 6px 16px rgba(11,99,255,.32);cursor:pointer;padding:0}
-#boardBack:hover{background:var(--blue-dark)}
-#boardBack svg{width:20px;height:20px;display:block}
-.dbWrap{max-width:1440px;margin:0 auto;padding:16px 20px calc(28px + max(env(safe-area-inset-bottom,0px),0px))}
-.dbKpis{display:grid;grid-template-columns:repeat(7,1fr);gap:10px}
-.dbKpi{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--blue);border-radius:12px;
-  padding:10px 12px 9px;box-shadow:var(--shadow-sm);min-width:0}
-.dbKpi label{display:block;color:var(--mut);font-size:12px;margin-bottom:3px}
-.dbKpi b{font-size:21px;color:var(--ink);font-weight:800;white-space:nowrap}
-.dbKpi small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dbGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
-.dbCard{background:var(--panel);border:1px solid var(--line);border-radius:12px;
-  padding:12px 14px;box-shadow:var(--shadow-sm);margin-top:12px;min-width:0}
-.dbGrid .dbCard{margin-top:0}
-.dbCard h3{font-size:14.5px;margin:0 0 8px;color:var(--ink);font-weight:700}
-.dbHalf{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.dbHalf .dbCard{min-width:0}
-.biChart{width:100%}
-.biChart text{font-family:inherit}
-.dbStatNote{margin-top:6px;font-size:12.5px;color:var(--mut)}
-.dbStatWait{padding:30px 0;text-align:center;font-size:14px;color:var(--mut);letter-spacing:.25em}
-.boardTableWrap{overflow-x:auto}
-.boardTable{width:100%;border-collapse:collapse;font-size:13px}
-.boardTable th,.boardTable td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-.boardTable th:first-child,.boardTable td:first-child{text-align:left}
-.boardTable thead th{color:var(--mut);font-weight:600;font-size:12px;background:var(--tint)}
-.boardTable tbody td{color:var(--ink2)}
-.boardTable tbody td b,.boardTable tfoot td b{color:var(--ink)}
-.boardTable tbody tr:nth-child(even) td{background:#FAFCFE}
-.boardTable tfoot td{border-bottom:0;border-top:2px solid var(--line2)}
-@media (max-width:1100px){.dbKpis{grid-template-columns:repeat(4,1fr)}.dbGrid{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:760px){.dbGrid{grid-template-columns:1fr}.dbHalf{grid-template-columns:1fr}
-  .dbKpis{grid-template-columns:repeat(2,1fr)}
-  .dbWrap{padding:12px 12px calc(24px + max(env(safe-area-inset-bottom,0px),0px))}}
-@media (max-width:640px){
-  .boardTable thead{display:none}
-  .boardTable tbody tr,.boardTable tfoot tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;
-    padding:10px 0;border-bottom:1px solid var(--line)}
-  .boardTable td{display:flex;justify-content:space-between;gap:8px;border-bottom:0;padding:3px 0;white-space:normal}
-  .boardTable td::before{content:attr(data-l);color:var(--mut);font-size:12.5px}
-  .boardTable td:first-child{grid-column:1/-1;font-size:15px}
-  .boardTable td:first-child::before{content:""}
-}
-/* 数据看板一页化（宽屏 ≥1101px）：整页锁定一屏，页面本身不滚动。
-   页头定高一行，KPI 压紧凑，8 个图表排 4 列×2 行填满中部剩余高度、
-   随格子缩放；8 张明细表收进底部一条固定高度的内部滚动带，页面
-   不出滚动条，表格内容与统计口径不变。窄屏沿用原排版，不受影响。 */
-@media (min-width:1101px){
- #boardPage{overflow:hidden}
- .dbHead{position:relative;height:57px;box-sizing:border-box}
- .dbWrap{display:flex;flex-direction:column;height:calc(100dvh - 57px);
-   max-width:1680px;padding:12px 20px 14px;gap:10px;box-sizing:border-box}
- .dbKpis{flex:none}
- .dbKpi{padding:7px 12px 6px}
- .dbKpi label{margin-bottom:2px}
- .dbKpi b{font-size:20px}
- .dbKpi small{margin-top:1px}
- .dbGrid{flex:1 1 auto;min-height:0;margin-top:0;
-   grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(2,1fr);gap:10px}
- .dbGrid .dbCard{display:flex;flex-direction:column;padding:10px 12px;overflow:hidden}
- .dbGrid .dbCard h3{font-size:14px;margin-bottom:6px;flex:none}
- .dbGrid .dbCard>div{flex:1 1 auto;min-height:0;position:relative;display:flex;flex-direction:column}
- .dbGrid svg.biChart{flex:1 1 auto;min-height:0;width:100%}
- .dbGrid .dbStatNote{position:absolute;left:0;right:0;bottom:0;margin-top:0;text-align:center}
- .dbGrid .dbStatWait{padding:0;flex:1 1 auto;display:flex;align-items:center;justify-content:center}
- .dbGrid .biDonut{flex:1 1 auto;min-height:0}
- .dbTables{flex:0 0 23%;min-height:0;overflow-y:auto;overflow-x:hidden;
-   display:flex;flex-direction:column;gap:10px;padding-right:2px}
- .dbTables .dbCard{margin-top:0;flex:none}
- .dbTables .dbHalf{flex:none}
-}
-.biDonut .biLegend{flex:1 1 auto;min-width:0}
 .search{margin-left:auto;display:flex;flex:none;position:relative}
 .searchHint{position:absolute;top:calc(100% + 8px);right:0;z-index:30;white-space:nowrap;
   background:#fff;border:1px solid var(--line2);border-radius:10px;padding:7px 12px;
@@ -175,8 +95,7 @@ button{font-family:inherit}
 
 /* 卡片内部逐个定死位置（2026-12-23）：蓝点 left:14px、城市名
    left:31px，全部绝对定位、纵向居中，不再跟着内容顺排——内容
-   怎么变都挪不动它们的位置。栋数不在左栏卡片上显示（数据看
-   板与城市视图的栋数统计不受影响）。 */
+   怎么变都挪不动它们的位置。栋数不在左栏卡片上显示。 */
 .crow{position:relative}
 
 /* 左栏整城微缩固定图（2026-12-25 再改版）：单列十行，每行右侧
@@ -494,21 +413,12 @@ canvas{display:block}
 .ovDLmName{flex:1;font-size:13.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ovDLmH{flex:none;font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
 .ovDLmEmpty{padding:14px 8px;font-size:13px;color:var(--ink2);text-align:center}
-#ovSummary{flex:none;display:flex;gap:12px;padding-top:14px}
-.ovSum{flex:1;background:#fff;border:1px solid var(--line);border-radius:14px;
-  padding:11px 16px 12px;box-shadow:0 4px 14px rgba(18,52,96,.05);min-width:0}
-.ovSum label{display:block;font-size:12.5px;color:var(--ink2);margin-bottom:3px}
-.ovSum b{display:block;font-size:23px;line-height:1.15;color:var(--ink);font-variant-numeric:tabular-nums;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ovSum small{display:block;font-size:12px;color:var(--mut);margin-top:2px;
-  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:900px){
   #ovPage{padding:80px 12px 12px}
   #ovMain{flex-direction:column;overflow-y:auto}
   #ovGridWrap{overflow:visible;flex:none}
   #ovDetail{width:auto;max-height:52dvh}
-  #ovSummary{flex-wrap:wrap}
-  .ovSum{flex:1 1 30%}}
+}
 
 /* ---------- 地标模块（沙盘页内面板，只管地标本身） ---------- */
 #lmBackdrop{display:none;position:fixed;inset:0;z-index:24;background:rgba(18,40,63,.34);
@@ -789,7 +699,7 @@ canvas{display:block}
 <div id="offlineNotice" hidden role="alert"><div class="offlineCard"><p>当前网络不可用，请检查网络后刷新重试。</p><button id="offlineRetry" type="button">重试</button></div></div>
 <div id="home">
 <header id="topnav"><div class="logo">CityScope</div>
-<nav><span><span class="ntxt">首页</span></span><button id="sandBtn" type="button"><span class="ntxt">城市模型</span></button><span><span class="ntxt">交通网络</span></span><button id="boardBtn" type="button"><span class="ntxt">数据看板</span></button></nav>
+<nav><span><span class="ntxt">首页</span></span><button id="sandBtn" type="button"><span class="ntxt">城市模型</span></button><span><span class="ntxt">交通网络</span></span></nav>
 <div class="search"><input id="citySearchInput" placeholder="搜索城市…"><button id="citySearchBtn" type="button">进入</button><div class="searchHint" id="citySearchHint" role="status" hidden></div></div></header>
 <div id="main">
 <aside class="hero">
@@ -822,50 +732,6 @@ canvas{display:block}
 <text x="211" y="760" class="nlab">成都</text></g><g class="node" data-i="9" onclick="openCity(9)"><circle cx="341" cy="821" class="ringO" r="52" fill="none" stroke="#2E9BFF" stroke-width="2" opacity="0.35"/><circle cx="341" cy="821" class="ringI" r="40" fill="none" stroke="#2E9BFF" stroke-width="2.5" opacity="0.6"/><circle cx="341" cy="821" r="27" fill="#0B63FF" stroke="#CFE4FF" stroke-width="3"/>
 <text x="341" y="827" class="nlab">重庆</text></g>
 </svg></div></div></div>
-<div id="boardPage">
-<div class="dbHead"><button id="boardBack" type="button" title="返回主页" aria-label="返回主页"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button><h2>数据看板</h2></div>
-<div class="dbWrap">
-<div class="dbKpis" id="dbKpis"></div>
-<div class="dbGrid">
-<section class="dbCard"><h3>各城建筑栋数</h3><div id="chBuild"></div></section>
-<section class="dbCard"><h3>各城道路总长</h3><div id="chRoad"></div></section>
-<section class="dbCard"><h3>建筑高度构成（十城合计）</h3><div id="chDist"></div></section>
-<section class="dbCard"><h3>各城 200 米及以上建筑</h3><div id="chTall"></div></section>
-<section class="dbCard"><h3>各城最高建筑</h3><div id="chMax"></div></section>
-<section class="dbCard"><h3>道路等级构成（十城合计）</h3><div id="chTier"></div></section>
-<section class="dbCard"><h3>各城最密 500 米格</h3><div id="chDens"></div></section>
-<section class="dbCard"><h3>高度标记构成</h3><div id="chVer"></div></section>
-</div>
-<div class="dbTables">
-<section class="dbCard"><h3>城市明细 · 建筑</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>城市</th><th>建筑（栋）</th><th>合成占位</th><th>200 米及以上</th><th>最高（米）</th><th>平均高度（米）</th><th>已核实</th><th>估算</th><th>最密 500 米格（栋）</th></tr></thead>
-<tbody id="dbT1"></tbody><tfoot><tr id="dbF1"></tr></tfoot></table></div></section>
-<section class="dbCard"><h3>城市明细 · 交通与基底</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>城市</th><th>道路（条）</th><th>道路总长（公里）</th><th>隧道（条）</th><th>隧道长（公里）</th><th>绿地轮廓</th><th>地形最高点（米）</th></tr></thead>
-<tbody id="dbT2"></tbody><tfoot><tr id="dbF2"></tr></tfoot></table></div></section>
-<section class="dbCard"><h3>建筑高度分布（逐城）</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>城市</th><th>20 米以下</th><th>20–49 米</th><th>50–99 米</th><th>100–149 米</th><th>150–199 米</th><th>200 米及以上</th><th>无高度</th><th>合计</th></tr></thead>
-<tbody id="dbT3"></tbody><tfoot><tr id="dbF3"></tr></tfoot></table></div></section>
-<div class="dbHalf">
-<section class="dbCard"><h3>高度分段 · 200 米及以上（逐城）</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>城市</th><th>200–249 米</th><th>250–299 米</th><th>300–399 米</th><th>400–499 米</th><th>500 米以上</th><th>合计</th><th>平均高度（米）</th></tr></thead>
-<tbody id="dbT4"></tbody><tfoot><tr id="dbF4"></tr></tfoot></table></div></section>
-<section class="dbCard"><h3>道路等级（逐城）</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>城市</th><th>高速公路</th><th>国道干线</th><th>城市主干道</th><th>次干道</th><th>支路及其他</th><th>合计</th></tr></thead>
-<tbody id="dbT6"></tbody><tfoot><tr id="dbF6"></tr></tfoot></table></div></section>
-<section class="dbCard"><h3>轮廓完整性（逐城）</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>城市</th><th>建筑（栋）</th><th>首尾闭合</th><th>未显式闭合</th><th>零面积</th><th>闭合率</th></tr></thead>
-<tbody id="dbT5"></tbody><tfoot><tr id="dbF5"></tr></tfoot></table></div></section>
-<section class="dbCard"><h3>高密度区域 · 最密 500 米格（逐城）</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>城市</th><th>最密格（栋）</th><th>格中心经度</th><th>格中心纬度</th></tr></thead>
-<tbody id="dbT7"></tbody></table></div></section>
-</div>
-<section class="dbCard"><h3>十城最高建筑</h3><div class="boardTableWrap"><table class="boardTable">
-<thead><tr><th>排名</th><th>城市</th><th>高度（米）</th><th>经度</th><th>纬度</th></tr></thead>
-<tbody id="dbT8"></tbody></table></div></section>
-</div>
-</div>
-</div>
 <div id="view"><div id="app"></div><div id="lmNames"></div><div id="lmbar" role="status"></div><div id="cload"><div id="cloadspin"></div><p id="cloadtxt">正在加载数据</p><button id="cloadretry" type="button">重试</button></div>
 <div id="hud"><button id="back" type="button" title="返回主页" aria-label="返回主页"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg></button><div id="cityBox"><h1 id="cname" role="button" tabindex="0" aria-haspopup="true" aria-expanded="false" title="切换城市"></h1></div><div id="cityMenu" role="menu" aria-label="切换城市"></div></div>
 <div id="bar"><button id="zin" type="button" title="放大" aria-label="放大">+</button><button id="zout" type="button" title="缩小" aria-label="缩小">−</button><button id="rst" type="button" title="复位视角" aria-label="复位视角"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg></button><button id="northBtn" type="button" title="正北：回到正北向上" aria-label="正北：回到正北向上"><svg id="compassSvg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.2" fill="none" stroke="#CFDEEC" stroke-width="1.2"/><path d="M12 3.4 L15.1 12 L12 10.5 L8.9 12 Z" fill="#E5484D"/><path d="M12 20.6 L8.9 12 L12 13.5 L15.1 12 Z" fill="#8496A9"/><circle cx="12" cy="12" r="1.3" fill="#47617A"/></svg></button><button id="modeBtn" type="button" title="当前为 3D，点击切换到 2D 俯视" aria-label="切换 2D / 3D" aria-pressed="false">3D</button><button id="heatBtn" type="button" title="热力图（按建筑密度 × 高度加权）" aria-label="热力图开关" aria-pressed="false"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5.67s.74 2.65.74 4.8c0 2.06-1.35 3.73-3.41 3.73-2.07 0-3.63-1.67-3.63-3.73l.03-.36C5.21 7.51 4 10.62 4 14c0 4.42 3.58 8 8 8s8-3.58 8-8C20 8.61 17.41 3.8 13.5.67zM11.71 19c-1.78 0-3.22-1.4-3.22-3.14 0-1.62 1.05-2.76 2.81-3.12 1.77-.36 3.6-1.21 4.62-2.58.39 1.29.59 2.65.59 4.04 0 2.65-2.15 4.8-4.8 4.8z"/></svg></button><button id="lmNamesBtn" type="button" class="on" title="地标名称：显示或隐藏全部登记地标的名称" aria-label="地标名称开关" aria-pressed="true">名称</button></div>
@@ -887,7 +753,6 @@ canvas{display:block}
 <div class="ovDLmList" id="ovDLmList"></div>
 </aside>
 </div>
-<div id="ovSummary"></div>
 </div>
 </div>
 <div id="lmBackdrop"></div>
