@@ -1,11 +1,10 @@
 let CITIES=[];
 const CITY_META=[{"name":"广州","n":0},{"name":"北京","n":0},{"name":"天津","n":0},{"name":"南京","n":0},{"name":"上海","n":0},{"name":"杭州","n":0},{"name":"武汉","n":0},{"name":"西安","n":0},{"name":"成都","n":0},{"name":"重庆","n":0}];
-/* 道路分档（全项目唯一定义）：渲染（renderCity 内的 osmTier）与数据
- * 看板统计（computeCityStats）共用同一份分档表，看板「道路等级」与
- * 地图上实际分档着色同口径。档位：4 高速 motorway、3 国道干线 trunk、
- * 2 城市主干道 primary、1 次干道 secondary/tertiary、0 普通街道及其
- * 余；无真实字段（rh 缺失/空值）返回 -1，看板计入支路及其他、渲染
- * 落入中性桶。 */
+/* 道路分档（全项目唯一定义）：渲染（renderCity 内的 osmTier）用
+ * 同一份分档表，地图上按档位分档着色。档位：4 高速 motorway、3 国
+ * 道干线 trunk、2 城市主干道 primary、1 次干道
+ * secondary/tertiary、0 普通街道及其余；无真实字段（rh 缺失/空
+ * 值）返回 -1，渲染落入中性桶。 */
 function roadTier(hw){
  if(hw==null||hw==='')return -1;
  if(typeof hw==='number')return hw>=0&&hw<=4?hw:-1;
@@ -57,7 +56,7 @@ function loadShard(src){
 // 2026-12-22 全项目删除：原水面分片 base-<i>-water.bin 与海洋层
 // 一并移除，海平面以下与陆地同样按普通地形渲染。
 // 各 .bin 内的 gzip 字节与原分片逐字节相同（转换时逐城校验：解压
-// 结果与原分片解码结果逐字节一致、建筑计数与看板统计一致），解码
+// 结果与原分片解码结果逐字节一致、建筑计数一致），解码
 // 结果与数据精度不变；每城下载量因此统一减少约 25%。
 // 原始文件缓存：下载到的分片原始字节（ArrayBuffer）按 URL 存入
 // __rawCache，前台加载与后台预下载共用同一份缓存——预下载过的文
@@ -138,7 +137,7 @@ function __dlCleanOldVers(){
 // 尽才算失败（见下方下载器一节），进度停在真实比例不假报；
 // 有失败文件时进度条本身给出重试入口（点击重跑未完成文
 // 件）；失败文件之后经任一路径下成功，计数照常走完。
-const __dlSizes={'assets/city-0.bin':6211307,'assets/base-0-elev.bin':2578407,
+const __dlSizes={'assets/city-0.bin':8975228,'assets/base-0-elev.bin':2578407,
  'assets/city-1.bin':7334033,'assets/base-1-elev.bin':2253967,
  'assets/city-2.bin':3481552,'assets/base-2-elev.bin':1683340,
  'assets/city-3.bin':4150298,'assets/base-3-elev.bin':1994837,
@@ -157,7 +156,7 @@ const __dlSizes={'assets/city-0.bin':6211307,'assets/base-0-elev.bin':2578407,
 // __dlSizes 的同时把这个版本号往前推一格，两处永远一起改。
 // 版本号只在本常数一处定义：带版本地址由主线程统一下载器
 // 统一拼出，下载 Worker 只按收到的完整地址取数，不另存一份。
-const __DATA_VER='20251225-5';
+const __DATA_VER='20251227-1';
 // 数据来源（2026-12-26 测试版改动：只换数据来源，其余口径不
 // 变）：二十个数据文件有三级来源——一级 jsDelivr CDN（仓库
 // wenfeng-tech/cityscope 按数据版本打的标记 'v'+__DATA_VER）、
@@ -457,9 +456,6 @@ function startPrefetch(){
  // 变）；失败静默，进城时原路径照常加载（含失败重试）。第
  // 二次起浏览器缓存命中，本就无等待，不受影响。
  if(!window.THREE)loadShard('assets/three.min.js').catch(()=>{});
- // 看板统计不在此处另行触发：十城统计在二十个文件全部下载
- // 完成后的全量解析那一遍里顺带算完并回填（见 loadCity 后解
- // 析一节），取数与计算口径一字不变。
 }
 // 启动时机（2026-12-25 加载逻辑重写时定）：不设任何固定等待
 // ——以双重 requestAnimationFrame 等首屏第一帧完整画出、页面
@@ -486,19 +482,12 @@ function gunzipStream(buf){
 // gzip 二进制 → JSON（城市数据用，解码口径与原
 // decodeShard 完全一致：gunzip 后 JSON.parse，内容逐字节相同）。
 let __jsonWorker=null,__jsonSeq=0;const __jsonPending={};
-/* 解码 Worker（解码、统计与全量解析共用同一个）：源码含三条分支——
- * 解码分支（无 stats 标记）与原有逐字一致；统计分支（stats:1，
- * 2026-12-23 新增）在同一个 Worker 里对同一份解压解析结果先执
- * 行地标定位、再运行 computeCityStats 本体，只回传统计小对象，
- * 城市数据不回主线程；全量解析分支（pre:1，2026-12-25 新增）在同
- * 一次解压解析里先执行地标定位、按需（wantStats）顺带运行
- * computeCityStats，把城市数据与统计小对象一并回传——一次解析
- * 同时供进城生成与看板统计共用，不重复解析（见 loadCity 后解
- * 析一节）。roadTier / computeCityStats /
- * applyLandmarkRecords 三个函数以源码原样注入（toString），
- * LANDMARK_SPECS 以 JSON 数据注入，统计的代码、公式、数据来
- * 源一字不变。注入失败时统计分支在 Worker 内报错回 ok:0，调
- * 用方回退主线程原口径计算，结果逐值一致。 */
+/* 解码 Worker（解码与全量解析共用同一个）：源码含两条分支——
+ * 解码分支与原有逐字一致；全量解析分支（pre:1，2026-12-25 新
+ * 增）在同一次解压解析里先执行地标定位，再把城市数据回传主
+ * 线程（见 loadCity 后解析一节）。roadTier /
+ * applyLandmarkRecords 等函数以源码原样注入（toString），
+ * LANDMARK_SPECS 以 JSON 数据注入。 */
 function ensureJsonWorker(){
  if(__jsonWorker)return __jsonWorker;
  if(!window.Worker)throw new Error('no worker');
@@ -506,12 +495,11 @@ function ensureJsonWorker(){
  try{
   prefix='var LANDMARK_SPECS='+JSON.stringify(window.__LMODELS||{})+';'
    +'var roadTier='+roadTier.toString()+';'
-   +'var computeCityStats='+computeCityStats.toString()+';'
    +(window.__applyLandmarkRecords?('var applyLandmarkRecords='+window.__applyLandmarkRecords.toString()+';'):'')
    +'var MODEL_ONLY_SPECS='+JSON.stringify(window.__MODELS||{})+';'
    +(window.__applyModelOnlyRecords?('var applyModelOnlyRecords='+window.__applyModelOnlyRecords.toString()+';'):'');
  }catch(e){prefix='';}
- const src=prefix+'onmessage=function(e){var d=e.data;(async function(){try{var resp=new Response(new Blob([d.buf]).stream().pipeThrough(new DecompressionStream("gzip")));var txt=await resp.text();var city=JSON.parse(txt);if(d.pre){var pst=null;if(city&&city.b){if(typeof applyLandmarkRecords==="function")applyLandmarkRecords(d.ci,city);if(typeof applyModelOnlyRecords==="function")applyModelOnlyRecords(d.ci,city);if(d.wantStats&&typeof computeCityStats==="function")pst=computeCityStats(city,d.tMax);}postMessage({id:d.id,ok:1,obj:city,stats:pst});}else if(d.stats){var st=null;if(city&&city.b){if(typeof applyLandmarkRecords==="function")applyLandmarkRecords(d.ci,city);if(typeof applyModelOnlyRecords==="function")applyModelOnlyRecords(d.ci,city);st=computeCityStats(city,d.tMax);}postMessage({id:d.id,ok:st?1:0,stats:st});}else{postMessage({id:d.id,ok:1,obj:city});}}catch(err){postMessage({id:d.id,ok:0});}})();};';
+ const src=prefix+'onmessage=function(e){var d=e.data;(async function(){try{var resp=new Response(new Blob([d.buf]).stream().pipeThrough(new DecompressionStream("gzip")));var txt=await resp.text();var city=JSON.parse(txt);if(d.pre){if(city&&city.b){if(typeof applyLandmarkRecords==="function")applyLandmarkRecords(d.ci,city);if(typeof applyModelOnlyRecords==="function")applyModelOnlyRecords(d.ci,city);}postMessage({id:d.id,ok:1,obj:city});}else{postMessage({id:d.id,ok:1,obj:city});}}catch(err){postMessage({id:d.id,ok:0});}})();};';
  __jsonWorker=new Worker(URL.createObjectURL(new Blob([src],{type:'text/javascript'})));
  __jsonWorker.onmessage=e=>{const p=__jsonPending[e.data.id];if(p){delete __jsonPending[e.data.id];p(e.data);}};
  __jsonWorker.onerror=()=>{if(window.cslog)cslog('错误','解码 Worker 报错，待处理任务已回退');for(const k in __jsonPending){const p=__jsonPending[k];delete __jsonPending[k];p(null);}__jsonWorker=null;};
@@ -536,22 +524,6 @@ async function decodeJsonBin(buf){
  }catch(e){
   const txt=await gunzipStream(buf).text();
   return JSON.parse(txt);}}
-/* 统计专用通道：把某城分片原始字节与该城地形最高点交给上面同
- * 一个解码 Worker，在 Worker 内完成解压、解析、地标定位与
- * computeCityStats 全量聚合，只回传统计结果，主线程不扫建筑、
- * 不扫高程。Worker 不可用、出错或超时未回时返回 null，由调用
- * 方回退主线程原口径计算（同一函数、同一数据，结果不变）。 */
-function computeStatsInWorker(ci,buf,tMax){
- return new Promise(resolve=>{
-  let wk;try{wk=ensureJsonWorker();}catch(e){resolve(null);return;}
-  const id=++__jsonSeq,send=buf.slice(0);
-  let settled=false;
-  const finish=v=>{if(!settled){settled=true;resolve(v);}};
-  __jsonPending[id]=msg=>finish(msg&&msg.ok?msg.stats:null);
-  setTimeout(()=>{if(__jsonPending[id]){delete __jsonPending[id];finish(null);}},60000);
-  try{wk.postMessage({id:id,stats:1,ci:ci,tMax:tMax,buf:send},[send]);}
-  catch(e){delete __jsonPending[id];finish(null);}
- });}
 // 高程差分解码（管线 3.0 口径不变）：2048×2048 有符号 16 位整数米、
 // 逐行差分 gzip 存储，解码即逐行前缀和，结果与原 Terrarium PNG 解码
 // 值逐格一致。此前前缀和在主线程与城市 JSON 解析串行争抢，现移到
@@ -573,8 +545,8 @@ function decodeElevBin(buf,n){
  // 传失败或超时时，回退主线程同一路径（gunzipStream 解压 +
  // deltaDecodeSync 前缀和），结果逐格一致、只是少了并行。
  // 返回值改为 {data, max}（2026-12-23）：高程最大值扫描一并在
- // Worker 的前缀和循环里顺带完成（max 字段），供数据看板统计
- // 取地形最高点，主线程不再为统计全量扫描高程网格；回退主线
+ // Worker 的前缀和循环里顺带完成（max 字段），主线程不再全
+ // 量扫描高程网格；回退主线
  // 程路径时才在主线程补扫一遍，数值与 Worker 口径逐格一致。
  const mainPath=()=>gunzipStream(buf).arrayBuffer()
   .then(ab=>{const data=deltaDecodeSync(new Uint8Array(ab),n);
@@ -600,7 +572,7 @@ function decodeElevBin(buf,n){
 }
 // 基底组装：只下载解码高程一路；解码结果写回 __BASE[i] 缓存为
 // {n, data:Int16Array, max}（max 为 Worker 内顺带算出的网格最
-// 大值，供看板统计取地形最高点），再次进城直接命中、不再下载
+// 大值），再次进城直接命中、不再下载
 // 解码。基底整体
 // 失败时返回 null，渲染层回退平地，不阻塞进城。十城基底网格边长
 // 均为 2048（转换时逐城校验）。水体层已于 2026-12-22 删除，基底
@@ -638,9 +610,9 @@ function startCityLoad(i){
    if(window.__applyModelOnlyRecords)window.__applyModelOnlyRecords(i,city);
    // 加载时不做任何过滤：分片中的全部建筑记录一律照常渲染。200 米
    // 及以上存疑记录已于 2026-12-21 先逐栋核实、核实全部完成后统一删除
-   // 不通过的 223 栋（见数据看板核实专节），删除直接写在分片里，本函数
+   // 不通过的 223 栋，删除直接写在分片里，本函数
    // 不再承担任何筛选职责。
-   // 栋数以实际加载到的记录数为准自动校正（供数据看板统计）：
+   // 栋数以实际加载到的记录数为准自动校正：
    if(city.b&&CITY_META[i]&&CITY_META[i].n!==city.b.length){CITY_META[i].n=city.b.length;}
    __cache[i]=city;CITIES[i]=city;return city;
   })();
@@ -662,12 +634,10 @@ async function loadCity(i){
  * 高程）全部下载完成后，立刻用现行解码 Worker 一次性把十座城
  * 市的全部数据（建筑、道路、绿地、高程）解析好——解析结果存
  * 入与进城加载同一份缓存（城市数据进 __cache / CITIES、基底高
- * 程进 __BASE）驻留；统计不在这一遍里算——统计只在数据看板第
- * 一次打开时才按同一口径计算（见统计收尾段 __statsKick），首
- * 页、解析流程与城市模型页都不触发统计计算。解析全部完成后，
+ * 程进 __BASE）驻留。解析全部完成后，
  * 立刻把十座城市的地形数据（高程纹理字节 + 平均高 camY）逐城
  * 生成好存入 __terrPkgs 驻留，生成口径与 renderCity 进城现算
- * 逐式逐值一致（同一隆起度规则、同一纹理填充）；某城地形生成
+ * 逐式逐值一致（同一纹理填充）；某城地形生成
  * 完成即点亮首页地图上该城的圈环（__ringSync）。建筑、道路、
  * 绿地、地标、只建模等其余图层不在此列，仍按现行生成代码在
  * 用户点进城市时逐层生成，建成的场景按现行最近 3 座缓存。
@@ -695,39 +665,25 @@ function __ringSync(i){
  }catch(e){}
 }
 /* 解析专用通道：把某城分片原始字节交给解码 Worker，以 pre:1
- * 分支一次完成解压、解析、地标定位与（按需）统计，回传
- * {obj, stats}。Worker 不可用、出错或超时未回时返回 null，
- * 由 __pipeDoParse 回退主线程原口径解码，结果不变。 */
-function preparseInWorker(ci,buf,tMax,wantStats){
+ * 分支一次完成解压、解析与地标定位，回传 {obj}。Worker 不可
+ * 用、出错或超时未回时返回 null，由 __pipeDoParse 回退主线程
+ * 原口径解码，结果不变。 */
+function preparseInWorker(ci,buf){
  return new Promise(resolve=>{
   let wk;try{wk=ensureJsonWorker();}catch(e){resolve(null);return;}
   const id=++__jsonSeq,send=buf.slice(0);
   let settled=false;
   const finish=v=>{if(!settled){settled=true;resolve(v);}};
-  __jsonPending[id]=msg=>finish(msg&&msg.ok&&msg.obj?{obj:msg.obj,stats:msg.stats||null}:null);
+  __jsonPending[id]=msg=>finish(msg&&msg.ok&&msg.obj?{obj:msg.obj}:null);
   setTimeout(()=>{if(__jsonPending[id]){delete __jsonPending[id];finish(null);}},60000);
-  try{wk.postMessage({id:id,pre:1,ci:ci,tMax:tMax,wantStats:wantStats?1:0,buf:send},[send]);}
+  try{wk.postMessage({id:id,pre:1,ci:ci,buf:send},[send]);}
   catch(e){delete __jsonPending[id];finish(null);}
  });}
-/* 统计计算（数据看板首次打开时经 __statsKick 逐城调用）：经统
- * 计专用通道在 Worker 内对原始字节算一遍（解压、解析、地标定
- * 位、computeCityStats 与此前解析遍顺带计算同一口径），Worker
- * 无结果时回退主线程对已缓存数据现算，结果逐值一致。 */
-async function __pipeStats(i,tMax){
- try{
-  const buf=__rawCache['assets/city-'+i+'.bin']||await fetchBuf('assets/city-'+i+'.bin');
-  let st=await computeStatsInWorker(i,buf,tMax);
-  if(!st&&__cache[i])st=computeCityStats(__cache[i],tMax);
-  if(st){DBSTATS[i]=st;CITY_META[i].n=st.count;__statsFinish(i,true);return;}
- }catch(e){/* 落到下方未取得收尾 */}
- __statsFinish(i,false);}
-/* 解析一座城（永不抛错，失败返回 null）：先经 ensureBase 在高
- * 程 Worker 里把该城基底高程解码进 __BASE（进城构建地形与看
- * 板统计取地形最高点共用同一份），再经 preparseInWorker 解析
- * 城市数据；写入缓存的口径与 startCityLoad 的前台路径逐项一
- * 致（地标定位、栋数校正、__cache / CITIES 回填）。Worker 解析
- * 无结果时回退现行前台同路解码（decodeJsonBin + 地标定位），
- * 结果不变。统计不在解析里计算（见 __statsKick）。 */
+/* 解析一座城（永不抛错，失败返回 null）：经 preparseInWorker
+ * 解析城市数据；写入缓存的口径与 startCityLoad 的前台路径逐
+ * 项一致（地标定位、栋数校正、__cache / CITIES 回填）。Worker
+ * 解析无结果时回退现行前台同路解码（decodeJsonBin + 地标定
+ * 位），结果不变。 */
 async function __pipeDoParse(i){
  const nm=CITY_META[i]?CITY_META[i].name:i;
  // 前台在途解析必须在此同步取（本函数第一个 await 之前）：调
@@ -739,15 +695,12 @@ async function __pipeDoParse(i){
  // 修掉）。
  const fgP=__pending[i]||null;
  try{
-  let tMax=0;
-  try{const base=await ensureBase(i);
-   if(base&&typeof base.max==='number')tMax=base.max;}catch(e){}
   if(__cache[i]){
    // 已被前台点城解析：数据直接沿用。
    if(window.cslog)cslog('解析','完成（前台已解析） '+nm);
    return __cache[i];}
   if(fgP){
-   // 前台正在解析同一城：共用这一次解析，统计随后补算。
+   // 前台正在解析同一城：共用这一次解析。
    try{const fc=await fgP;
     if(fc&&__cache[i]){
      if(window.cslog)cslog('解析','完成（与前台共用） '+nm);
@@ -756,9 +709,9 @@ async function __pipeDoParse(i){
   if(!buf){
    if(window.cslog)cslog('解析','跳过（无原始字节） '+nm);
    return null;}
-  const res=await preparseInWorker(i,buf,tMax,false);
+  const res=await preparseInWorker(i,buf);
   if(!res||!res.obj||!res.obj.b){
-   // 回退路径：与前台加载同一解码通道，统计在主线程现算。
+   // 回退路径：与前台加载同一解码通道。
    try{
     const city=await decodeJsonBin(buf);
     if(city&&city.b){
@@ -803,18 +756,18 @@ async function __pipeParseCity(i){
  return city;}
 /* 地形生成的时间分片：与进城生成同一办法，每执行约 12 毫秒让
  * 出主线程一次，生成期间首页照常可交互；返回值恒为真（本流程
- * 不中途放弃，slideWinAsync 的 tick 约定需要一个布尔回执）。 */
+ * 不中途放弃，tick 约定需要一个布尔回执）。 */
 let __pipeSliceT=performance.now();
 async function __pipeTick(){
  if(performance.now()-__pipeSliceT>=12){
   await new Promise(r=>setTimeout(r,0));__pipeSliceT=performance.now();}
  return true;}
-/* 生成一座城的地形包（永不抛错，失败返回 null）：平均高 camY、
- * 山体系数场与 2048×2048 高程纹理字节的计算与 renderCity 地
- * 形段逐式同序（隆起度规则、两次 3×3 平滑、纹理行序纠正均一
- * 致），结果与进城现算逐值相同；renderCity 命中地形包时直接
- * 用包内字节建纹理、跳过整段现算。地形只依赖基底高程，与城
- * 市数据解析成败无关，每城独立生成。 */
+/* 生成一座城的地形包（永不抛错，失败返回 null）：平均高 camY
+ * 与 2048×2048 高程纹理字节的计算与 renderCity 地形段逐式
+ * 同序（纹理行序纠正一致），结果与进城现算逐值相同；
+ * renderCity 命中地形包时直接用包内字节建纹理、跳过整段现
+ * 算。地形只依赖基底高程，与城市数据解析成败无关，每城独立
+ * 生成。 */
 async function __pipeTerrainCity(i){
  const nm=CITY_META[i]?CITY_META[i].name:i;
  if(__terrPkgs[i]){__terrState[i]=2;__ringSync(i);return __terrPkgs[i];}
@@ -830,42 +783,11 @@ async function __pipeTerrainCity(i){
   for(let k=0;k<BD.length;k++){s+=Math.max(0,BD[k]);
    if((k&524287)===524287)await __pipeTick();}
   const camY=s/BD.length*VS;
-  const P=BN,DN=BN;
-  const rawF=new Float32Array(P*P);
-  const hw=Math.max(1,Math.round(280/(7000/(DN-1))));
-  const wMn=await slideWinAsync(BD,DN,hw,true,__pipeTick);
-  if(!wMn){__terrState[i]=3;
-   if(window.cslog)cslog('地形','失败（窗口极值无结果） '+nm);
-   return null;}
-  for(let pz=0;pz<P;pz++){for(let px=0;px<P;px++){
-   const gx=Math.round(px/(P-1)*(DN-1)),gz=Math.round(pz/(P-1)*(DN-1));
-   const prom=Math.max(0,BD[gz*DN+gx])-Math.max(0,wMn[gz*DN+gx]);
-   rawF[pz*P+px]=Math.max(0,Math.min(1,(prom-40)/120));}
-   if((pz&63)===63)await __pipeTick();}
-  let MF=rawF;
-  for(let pass=0;pass<2;pass++){const smF=new Float32Array(P*P);
-   for(let gz=0;gz<P;gz++){for(let gx=0;gx<P;gx++){let ss=0,cnt=0;
-    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
-     const zz=gz+dz,xx=gx+dx;if(zz<0||zz>=P||xx<0||xx>=P)continue;ss+=MF[zz*P+xx];cnt++;}
-    smF[gz*P+gx]=ss/cnt;}
-   if((gz&31)===31)await __pipeTick();}
-   MF=smF;}
   const TD=new Uint8Array(2048*2048*4);
-  const MP=P;
-  const cx0=new Int32Array(2048),cz0=new Int32Array(2048);
-  const cux=new Float64Array(2048),cuz=new Float64Array(2048);
-  for(let k=0;k<2048;k++){
-   let fx=(((k+0.5)/2048*7000-3500)*CSl/7.98*0.5+0.5)*(MP-1);
-   fx=Math.max(0,Math.min(MP-1.001,fx));cx0[k]=Math.floor(fx);cux[k]=fx-cx0[k];
-   let fz=((3500-(k+0.5)/2048*7000)*CSl/7.98*0.5+0.5)*(MP-1);
-   fz=Math.max(0,Math.min(MP-1.001,fz));cz0[k]=Math.floor(fz);cuz[k]=fz-cuz[k];}
-  for(let row=0;row<2048;row++){const rb=row*2048,z0=cz0[row],uz=cuz[row];
+  for(let row=0;row<2048;row++){const rb=row*2048;
    for(let cl=0;cl<2048;cl++){
     const e=BD[(2047-row)*2048+cl],v=Math.max(0,e)+32768,o=(rb+cl)*4;
-    TD[o]=v>>8;TD[o+1]=v&255;TD[o+2]=0;
-    const x0=cx0[cl],ux=cux[cl];
-    const a=MF[z0*MP+x0],b=MF[z0*MP+x0+1],c2=MF[(z0+1)*MP+x0],d=MF[(z0+1)*MP+x0+1];
-    TD[o+3]=Math.round(Math.min(1,Math.max(0,a+(b-a)*ux+(c2-a)*uz+(a-b-c2+d)*ux*uz))*255);}
+    TD[o]=v>>8;TD[o+1]=v&255;TD[o+2]=0;}
    if((row&31)===31)await __pipeTick();}
   __terrPkgs[i]={td:TD,camY:camY};
   __terrState[i]=2;__ringSync(i);
@@ -991,52 +913,6 @@ async function openCity(i){
  requestAnimationFrame(()=>{if(seq===openSeq&&pendingOpen===i)hideCload();});
 }
 document.getElementById('cloadretry').addEventListener('click',()=>{if(pendingOpen>=0)openCity(pendingOpen);});
-// 二维方形窗口极值（边长 2hw+1，越界按边缘收缩；原逐点实现用钳制索引，
-// 对极值而言与收缩等价）：先逐行滑动极值、再对结果逐列滑动极值，两步可
-// 分离，结果与逐点全窗口扫描逐值一致，但运算量从每点 (2hw+1)² 次比较降
-// 为每格点常数次——768 网格时山体系数这一阶段由约 2,460 万次采样降到
-// 约 240 万次，是进城生成里最重的一处同步开销。
-function slideWin(src,N,hw,wantMin){
- const tmp=new Float32Array(N*N),out=new Float32Array(N*N),dq=new Int32Array(N+2*hw+2);
- for(let z=0;z<N;z++){let hd=0,tl=0,r=-1;const so=z*N;
-  for(let x=0;x<N;x++){const hi=Math.min(N-1,x+hw);
-   while(r<hi){r++;const v=src[so+r];
-    while(tl>hd&&(wantMin?src[so+dq[tl-1]]>=v:src[so+dq[tl-1]]<=v))tl--;
-    dq[tl++]=r;}
-   const lo=x-hw;while(hd<tl&&dq[hd]<lo)hd++;
-   tmp[so+x]=src[so+dq[hd]];}}
- for(let x=0;x<N;x++){let hd=0,tl=0,r=-1;
-  for(let z=0;z<N;z++){const hi=Math.min(N-1,z+hw);
-   while(r<hi){r++;const v=tmp[r*N+x];
-    while(tl>hd&&(wantMin?tmp[dq[tl-1]*N+x]>=v:tmp[dq[tl-1]*N+x]<=v))tl--;
-    dq[tl++]=r;}
-   const lo=z-hw;while(hd<tl&&dq[hd]<lo)hd++;
-   out[z*N+x]=tmp[dq[hd]*N+x];}}
- return out;
-}
-// slideWin 的时间分片版：算法、窗口与逐值结果与上方同步版完全一致，
-// 只在逐行/逐列两趟扫描里按 tick 让行（进城山体系数专用）；tick 返回
-// false（已被 supersede）时返回 null，由调用方中止生成。
-async function slideWinAsync(src,N,hw,wantMin,tick){
- const tmp=new Float32Array(N*N),out=new Float32Array(N*N),dq=new Int32Array(N+2*hw+2);
- for(let z=0;z<N;z++){let hd=0,tl=0,r=-1;const so=z*N;
-  for(let x=0;x<N;x++){const hi=Math.min(N-1,x+hw);
-   while(r<hi){r++;const v=src[so+r];
-    while(tl>hd&&(wantMin?src[so+dq[tl-1]]>=v:src[so+dq[tl-1]]<=v))tl--;
-    dq[tl++]=r;}
-   const lo=x-hw;while(hd<tl&&dq[hd]<lo)hd++;
-   tmp[so+x]=src[so+dq[hd]];}
-  if((z&31)===31&&tick&&!await tick())return null;}
- for(let x=0;x<N;x++){let hd=0,tl=0,r=-1;
-  for(let z=0;z<N;z++){const hi=Math.min(N-1,z+hw);
-   while(r<hi){r++;const v=tmp[r*N+x];
-    while(tl>hd&&(wantMin?tmp[dq[tl-1]*N+x]>=v:tmp[dq[tl-1]*N+x]<=v))tl--;
-    dq[tl++]=r;}
-   const lo=z-hw;while(hd<tl&&dq[hd]<lo)hd++;
-   out[z*N+x]=tmp[dq[hd]*N+x];}
-  if((x&31)===31&&tick&&!await tick())return null;}
- return out;
-}
 let renderer,scene,camera,theta=0.6,phi=0.95,dist=19,tx=0,tz=0,camY=0,raf=null,is2D=false,camTween=null,orbitOn=false,orbitAfterFocus=false;
 // 按需渲染标记（2026-12-22 二次修复）：城市场景是静态场景，此前渲染
 // 循环以 RAF 全速逐帧重绘整幅 2048×2048 地形＋全城建筑，静止不动时
@@ -1047,6 +923,7 @@ let renderer,scene,camera,theta=0.6,phi=0.95,dist=19,tx=0,tz=0,camY=0,raf=null,i
 // 渲染），静止时停绘。每一帧的画面内容与此前逐帧重绘逐像素一致，
 // 只改渲染节奏。
 let renderDirty=true;
+const FPSV={};
 let cityPickTargets=[];let cityMoTargets=[];let inertiaOn=false,inertiaT=0,inertiaP=0,inertiaTX=0,inertiaTZ=0;const INERTIA_DECAY=0.94;
 // 地标建筑名称（2026-12-22 再改版）：城市视图默认不显示任何地标
 // 名称。地标楼单独成网格、可点击拾取，点击某栋后名称以浮动标签
@@ -1437,9 +1314,8 @@ async function renderCity(i,seq,parts){
    updateLmLabel();updateLmNames();
    const now=performance.now();
    if(now-fpsT>=1500){FPSV[i]=Math.round(fpsN*1000/(now-fpsT));fpsN=0;fpsT=now;const fc=document.getElementById('fpsCell'+i);if(fc)fc.textContent=FPSV[i]+' fps';}})();}
- // 光影配色（2026-12-21 按用户指定方案十城统一）：地面（平原）近
- // 纯白 #FAFBFC、山体绿色系（淡绿→中绿、高处雾绿，轻晕渲分山形，
- // 不带黄褐）、普通建筑墙面与屋顶统一米白基色
+ // 光影配色（2026-12-21 按用户指定方案十城统一）：地面统一近
+ // 纯白 #FAFBFC，普通建筑墙面与屋顶统一米白基色
  // #F3EDE0（不再分色），逐栋亮度 ±4% / 色相 ±3° 抖动同时作用于
  // 墙与顶；固定日光方位 210°、高度角 60°
  // （方向光 #FFF4E0 2.5 + 半球光天 #BDD7F2 / 地 #E8E2D6 1.1，方向
@@ -1448,9 +1324,8 @@ async function renderCity(i,seq,parts){
  // 触压暗（×0.80）预先烘焙进顶点色（MeshBasicMaterial，不开实时
  // 阴影贴图、不用 Standard 材质）；地面影为轮廓偏移假投影（东北
  // 向、长 0.58×楼高、不透明度 0.22）加楼脚 3 米接触暗影（0.30 指
- // 数衰减）；雾色与地面色一致。地形配色：平原为近纯白（着色器
- // P0），只有真实山体（山体系数 >0）才给绿色调与轻晕渲，整盘不
- // 以黄褐压底。十城共用同一分支；沙盘
+ // 数衰减）；雾色与地面色一致。地形配色：整盘统一近纯白地面
+ // 色，不按地形另行上色。十城共用同一分支；沙盘
  // 与首页在另外的渲染路径上，不受影响。
  // 日光方向（指向太阳）：方位 210°、高度角 60° → 世界向量（x 东、
  // y 上、z 南）= (sin210°·cos60°, sin60°, -cos210°·cos60°)
@@ -1492,8 +1367,7 @@ async function renderCity(i,seq,parts){
   tweenView(19,0.95,null,1150);
   return;}
  // 地面配色（2026-12-21 按用户要求统一为苹果地图原生观感）：陆地浅
- // 米白、植被柔和淡绿，整体浅、干净、柔和；配色常量在下方
- // 地形着色器里（P0/P1/P2），绿地颜色与之成套。建筑颜色不动。
+ // 米白，整体浅、干净、柔和；地面色在下方地形着色器里。建筑颜色不动。
  scene=new THREE.Scene();
  scene.background=new THREE.Color(0xFAFBFC);scene.fog=new THREE.Fog(0xFAFBFC,60,160);
  camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,0.01,500);
@@ -1563,54 +1437,13 @@ async function renderCity(i,seq,parts){
  function surfY(sx,sz){return terrH(sx,sz)*VS;}
  camY=0;if(BD&&__terrPkg&&__terrPkg.td){camY=__terrPkg.camY;}
  else if(BD){let s=0;for(let k=0;k<BD.length;k++){s+=Math.max(0,BD[k]);if((k&524287)===524287&&!await __tick())return;}camY=s/BD.length*VS;}
- // 山体系数（2026-12-22 按隆起度重做）：旧口径按约 2.8km 窗口内的
- // 高差（max-min）上色——窗口里只要有山，整个窗口连同山脚平原、
- // 河道、江面一起被涂绿（杭州钱塘江两岸、南京长江沿岸即此症）。
- // 新口径按「相对周围的隆起」：隆起度 = 本点高程（负值钳到 0）减
- // 约 5.6km 窗口内的最低高程（同样钳 0），隆起 40m 以下系数 0、
- // 160m 以上系数 1，中间线性过渡，再做两次 3×3 平滑。只有相对
- // 周围明显隆起的真实山体才着绿；平原、河道与原江面位置（隆起
- // 接近 0）一律保持地面色。系数场分辨率于 2026-12-25 提到与地形
- // 同级（见下方），着绿规则本身不变。
- let MF=null,MP=0;
- if(BD&&!(__terrPkg&&__terrPkg.td)){const P=BN;MP=P;const rawF=new Float32Array(P*P);
-  // 分辨率与地形同口径（2026-12-25）：隆起度直接在 2048 全精度网格
-  // 上逐格计算、系数场同为 2048×2048，不再经 1024 子网格与 160×160
-  // 系数场两道粗化，绿色边界随之与地形同级细化。规则逐字不变：窗
-  // 口半宽仍由同一公式按网格数换算（2048 网格下 82 格，物理窗口仍
-  // 约 5.6km），隆起 40m 以下系数 0、160m 以上系数 1、中间线性过
-  // 渡，再做两次 3×3 平滑；填充与平滑循环按 __tick 时间分片，逐格
-  // 结果与不分片逐值一致。
-  const DN=BN,BDs=BD;
-  const hw=Math.max(1,Math.round(280/(7000/(DN-1))));
-  const wMn=await slideWinAsync(BDs,DN,hw,true,__tick);
-  if(!wMn)return;
-  for(let pz=0;pz<P;pz++){for(let px=0;px<P;px++){
-   const gx=Math.round(px/(P-1)*(DN-1)),gz=Math.round(pz/(P-1)*(DN-1));
-   const prom=Math.max(0,BDs[gz*DN+gx])-Math.max(0,wMn[gz*DN+gx]);
-   rawF[pz*P+px]=Math.max(0,Math.min(1,(prom-40)/120));}
-   if((pz&63)===63&&!await __tick())return;}
-  MF=rawF;
-  for(let pass=0;pass<2;pass++){const smF=new Float32Array(P*P);
-   for(let gz=0;gz<P;gz++){for(let gx=0;gx<P;gx++){let s=0,cnt=0;
-    for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
-     const zz=gz+dz,xx=gx+dx;if(zz<0||zz>=P||xx<0||xx>=P)continue;s+=MF[zz*P+xx];cnt++;}
-    smF[gz*P+gx]=s/cnt;}
-   if((gz&31)===31&&!await __tick())return;}
-   MF=smF;}}
  if(!await __breathe())return;
- function sampleMF(sx,sz){if(!MF)return 0;
-  let fx=(sx/7.98*0.5+0.5)*(MP-1),fz=(sz/7.98*0.5+0.5)*(MP-1);
-  fx=Math.max(0,Math.min(MP-1.001,fx));fz=Math.max(0,Math.min(MP-1.001,fz));
-  const x0=Math.floor(fx),z0=Math.floor(fz),ux=fx-x0,uz=fz-z0;
-  const a=MF[z0*MP+x0],b=MF[z0*MP+x0+1],c2=MF[(z0+1)*MP+x0],d=MF[(z0+1)*MP+x0+1];
-  return a+(b-a)*ux+(c2-a)*uz+(a-b-c2+d)*ux*uz;}
  // 地面渲染（2026-12-21 改）：地形不再用 CPU 拼几何体，改走显卡高程
  // 贴图成形——2048×2048 高程逐格点写进一张纹理（R/G 两通道存 16 位整
- // 数米高程，A 通道存山体系数），顶点着色器里解码出高度、法线与配色。
+ // 数米高程），顶点着色器里解码出高度与法线。
  // 显示网格与数据网格同为 2048×2048，全精度、不采样降级；圆盘外的格
- // 点在着色器里沿径向收回盘缘，盘边是正圆。配色按苹果地图原生观感：
- // 平原近纯白、山体淡绿到中绿、高处雾绿，整体浅、净、柔和。光照与场
+ // 点在着色器里沿径向收回盘缘，盘边是正圆。配色统一为近纯白地面
+ // 色，整体浅、净、柔和。光照与场
  // 景一致（半球光 + 太阳直射），雾用场景雾参数（60/160）在着色器里
  // 手动混合——此前圆盘边缘那圈径向渐隐雾带已按要求整体撤除，不再有
  // 任何糊边处理，盘边就是盘边。
@@ -1620,33 +1453,16 @@ async function renderCity(i,seq,parts){
    // 填充整段跳过（包内字节与填充结果逐值一致）。
    const TD=(__terrPkg&&__terrPkg.td)?__terrPkg.td:new Uint8Array(2048*2048*4);
    if(!(__terrPkg&&__terrPkg.td)){
-   // 山体系数采样参数按列、按行各预计算一次：预计算的 fx/fz、钳制与
-   // 取整与 sampleMF 内逐格计算完全同式同序，内层循环只剩双线性插值
-   // 本身，逐格结果逐值一致。此前 2048×2048 逐格调用 sampleMF（函数
-   // 调用 + 每格两次钳制与取整）是生成阶段最重的一处同步开销，此处
-   // 纯属同结果提速，不动任何数据与精度。
-   const __cx0=new Int32Array(2048),__cz0=new Int32Array(2048);
-   const __cux=new Float64Array(2048),__cuz=new Float64Array(2048);
-   if(MF){for(let k=0;k<2048;k++){
-     let fx=(((k+0.5)/2048*7000-3500)*CS/7.98*0.5+0.5)*(MP-1);
-     fx=Math.max(0,Math.min(MP-1.001,fx));__cx0[k]=Math.floor(fx);__cux[k]=fx-__cx0[k];
-     let fz=((3500-(k+0.5)/2048*7000)*CS/7.98*0.5+0.5)*(MP-1);
-     fz=Math.max(0,Math.min(MP-1.001,fz));__cz0[k]=Math.floor(fz);__cuz[k]=fz-__cz0[k];}}
    // 行序纠正（2026-12-22）：纹理第 0 行由圆盘南缘的顶点采样
    // （着色器 uv.y=0.5-pos.z/16，南缘 pos.z=+8 对应 uv.y=0），而
    // 高程网格 BD 第 0 行是北缘（terrH、建筑底高、道路贴地都按此
    // 口径）。此前逐行直抄，等于把可见地形面整体南北镜像：山跑到
    // 对侧、河道被山截断，按 terrH 贴地的道路/建筑与可见地面错位
-   // 悬空或入地。现按 (2047-row) 写入，南北与全项目口径一致；
-   // A 通道的山体系数按纹理行对应的真实世界坐标采样（__cz0 口径
-   // 本来就对），不动。
-   for(let row=0;row<2048;row++){const rb=row*2048,z0=__cz0[row],uz=__cuz[row];
+   // 悬空或入地。现按 (2047-row) 写入，南北与全项目口径一致。
+   for(let row=0;row<2048;row++){const rb=row*2048;
     for(let cl=0;cl<2048;cl++){
     const e=BD[(2047-row)*2048+cl],v=Math.max(0,e)+32768,o=(rb+cl)*4;
-    TD[o]=v>>8;TD[o+1]=v&255;TD[o+2]=0;
-    if(MF){const x0=__cx0[cl],ux=__cux[cl];
-     const a=MF[z0*MP+x0],b=MF[z0*MP+x0+1],c2=MF[(z0+1)*MP+x0],d=MF[(z0+1)*MP+x0+1];
-     TD[o+3]=Math.round(Math.min(1,Math.max(0,a+(b-a)*ux+(c2-a)*uz+(a-b-c2+d)*ux*uz))*255);}}
+    TD[o]=v>>8;TD[o+1]=v&255;TD[o+2]=0;}
     // 按 __tick 时间分片（每 32 行检查一次、约 12 毫秒让出一帧）：
     // 这段 2048×2048 逐格写纹理是生成里最重的一
     // 处同步循环，整段连排会把主线程占满数秒到数十秒，分片后逐格
@@ -1688,13 +1504,7 @@ async function renderCity(i,seq,parts){
     ' float eX=elevAt(uv+vec2(ts,0.0))-elevAt(uv-vec2(ts,0.0));',
     ' float eZ=elevAt(uv+vec2(0.0,ts))-elevAt(uv-vec2(0.0,ts));',
     ' vNorm=normalize(vec3(-(eX/(4.0*cell))*8.0/35000.0,1.0,(eZ/(4.0*cell))*8.0/35000.0));',
-    ' float mf=texture2D(hmap,uv).a;',
-    ' vec3 P0=vec3(0.955,0.964,0.973),P1=vec3(0.611,0.833,0.526),P2=vec3(0.275,0.597,0.270);',
-    ' vec3 col=P0;',
-    ' if(mf>0.0){',
-    '  if(mf<0.6)col=mix(P0,P1,mf/0.6);else col=mix(P1,P2,(mf-0.6)/0.4);',
-    '  if(e>1400.0){float w=min(0.45,(e-1400.0)/1800.0*0.45)*min(1.0,mf*1.5);col+=(vec3(0.900,0.940,0.880)-col)*w;}}',
-    ' vCol=col;',
+    ' vCol=vec3(0.955,0.964,0.973);',
     ' vec4 mv=modelViewMatrix*vec4(pos.x,max(e,0.0)*8.0/35000.0,pos.z,1.0);',
     ' vFogDepth=-mv.z;',
     ' gl_Position=projectionMatrix*mv;}'].join('\n'),
@@ -1788,7 +1598,8 @@ async function renderCity(i,seq,parts){
  //    <1.2%）与跨沟桥接面（三角面在质心处的高度与地形面相差 >15 米，
  //    说明它横跨了沟谷或凹口、悬在空中或埋进坡里），剔除后露出地形色；
  // 3) 圆盘外顶点径向拉回盘内，不外溢。颜色统一浅绿（参照图公园绿）。
- deferred.push(async()=>{const pos=[],idx=[];let vb=0;let __gn=0;
+ deferred.push(async()=>{if(c&&Array.isArray(c.c)&&c.c.length)return true;
+  const pos=[],idx=[];let vb=0;let __gn=0;
   for(const r0 of c.g){if((++__gn&63)===0&&!await __tick())return false;
    if(!r0||r0.length<3)continue;
    let pts=r0.map(p=>[p[0]*CS,-p[1]*CS]);
@@ -1851,7 +1662,8 @@ async function renderCity(i,seq,parts){
  // 处理后，把洞环的起始顶点下标交给 earcut 的洞参数（index 里
  // 打包的 earcut 本体原生支持），洞边顶点同样逐点取 surfY，自
  // 适应细分对洞边自动成立。本段其余部分与改前逐字不变。
- deferred.push(async()=>{const wr=(c&&Array.isArray(c.w))?c.w:null;
+ deferred.push(async()=>{if(c&&Array.isArray(c.c)&&c.c.length)return true;
+  const wr=(c&&Array.isArray(c.w))?c.w:null;
   if(!wr||!wr.length)return true;
   const pos=[],idx=[];let vb=0;let __wn=0;
   for(const r0 of wr){if((++__wn&63)===0&&!await __tick())return false;
@@ -1895,6 +1707,96 @@ async function renderCity(i,seq,parts){
    g.setIndex(idx);
    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0xa3d2f2,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4}));
    m.name='water';scene.add(m);}return true;});
+ // ---- 配色层（2026-12-27 试点：分片带 c 的城市走本层，取代绿地＋水体）----
+ // 数据 c 为 [类别代码, 几何] 条目，已按外环面积降序存好；逐类别
+ // 成网、照 cmeta 色板上色。包含关系靠两点呈现：条目按面积降序
+ // 的存储顺序（大块先出、类别按首次出现排序）＋逐类别微抬（先出
+ // 现的类别抬得最低，后出现类别逐级高约 7 厘米），同层重叠不闪
+ // 烁。陆地条目几何是平环，做法同绿地（加密、surfY 贴地、剔坏三
+ // 角）；水体条目几何与分片 w 原格式一致（平环或 [外环,洞环…]），
+ // 做法同水体（洞、服帖细分、水体抬高与 -4 深度偏移、颜色取色
+ // 板里的湖蓝）。分片没有 c 时本层不生成，绿地与水体照旧（上方
+ // 两段已按同一条件跳过带 c 的城），新旧路径按城互斥、不重画。
+ deferred.push(async()=>{const carr=(c&&Array.isArray(c.c))?c.c:null;
+  if(!carr||!carr.length)return true;
+  const cnames=(c.cmeta&&c.cmeta.names)||[],ccols=(c.cmeta&&c.cmeta.colors)||[];
+  let wcode=-1;for(let i=0;i<cnames.length;i++)if(cnames[i]==='水体'){wcode=i;break;}
+  if(wcode<0)for(let i=0;i<ccols.length;i++)if(String(ccols[i]).toLowerCase()==='#a3d2f2'){wcode=i;break;}
+  const byCode=new Map();
+  for(const e of carr){if(!e||e.length<2||!e[1])continue;
+   if(!byCode.has(e[0]))byCode.set(e[0],[]);byCode.get(e[0]).push(e[1]);}
+  let __cn=0,oi=0;
+  for(const [code,geoms] of byCode){oi++;
+   const isWater=(code===wcode);
+   const lift=isWater?0.0003657:(0.0002286+(oi-1)*0.0000152);
+   const pos=[],idx=[];let vb=0;
+   for(const geom of geoms){if((++__cn&63)===0&&!await __tick())return false;
+    if(!geom||geom.length<3)continue;
+    const isRings=Array.isArray(geom[0])&&Array.isArray(geom[0][0]);
+    if(!isRings){
+     let pts=geom.map(p=>[p[0]*CS,-p[1]*CS]);
+     if(pts.length>=2&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1])pts.pop();
+     if(pts.length<3)continue;
+     const dense=[];
+     for(let k=0;k<pts.length;k++){
+      const a=pts[k],b=pts[(k+1)%pts.length];dense.push(a);
+      const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      const sub=Math.min(24,Math.floor(len/0.027));
+      for(let s=1;s<=sub;s++){const t=s/(sub+1);dense.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}
+     const cl=dense.map(p=>clampDisc(p[0],p[1]));
+     const fl2=[];for(const p of cl)fl2.push(p[0],p[1]);
+     const tris=earcut(fl2);if(!tris.length)continue;
+     const ys=cl.map(p=>surfY(p[0],p[1])+lift);
+     for(let k=0;k<cl.length;k++)pos.push(cl[k][0],ys[k],cl[k][1]);
+     for(let t=0;t<tris.length;t+=3){
+      const i2=tris[t],j2=tris[t+1],k3=tris[t+2];
+      const ax=cl[i2][0],az=cl[i2][1],bx=cl[j2][0],bz=cl[j2][1],cx2=cl[k3][0],cz2=cl[k3][1];
+      const mx=Math.max(Math.hypot(bx-ax,bz-az),Math.hypot(cx2-bx,cz2-bz),Math.hypot(ax-cx2,az-cz2));
+      const area=Math.abs((bx-ax)*(cz2-az)-(cx2-ax)*(bz-az))/2;
+      if(mx>0.05&&2*area/mx<mx*0.012)continue;
+      const gx=(ax+bx+cx2)/3,gz=(az+bz+cz2)/3;
+      if(Math.abs((ys[i2]+ys[j2]+ys[k3])/3-(surfY(gx,gz)+lift))>0.0075)continue;
+      idx.push(vb+i2,vb+j2,vb+k3);}
+     vb+=cl.length;
+    }else{
+     const cl=[],holeIdx=[];let badRing=false;
+     for(let ri=0;ri<geom.length;ri++){
+      let pts=geom[ri].map(p=>[p[0]*CS,-p[1]*CS]);
+      if(pts.length>=2&&pts[0][0]===pts[pts.length-1][0]&&pts[0][1]===pts[pts.length-1][1])pts.pop();
+      if(pts.length<3){badRing=true;break;}
+      const dense=[];
+      for(let k=0;k<pts.length;k++){
+       const a=pts[k],b=pts[(k+1)%pts.length];dense.push(a);
+       const len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+       const sub=Math.min(24,Math.floor(len/0.027));
+       for(let s=1;s<=sub;s++){const t=s/(sub+1);dense.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]);}}
+      if(ri>0)holeIdx.push(cl.length);
+      for(const p of dense)cl.push(clampDisc(p[0],p[1]));}
+     if(badRing)continue;
+     const fl2=[];for(const p of cl)fl2.push(p[0],p[1]);
+     const tris=earcut(fl2,holeIdx.length?holeIdx:null);if(!tris.length)continue;
+     const WDEV=0.0075,WMAXD=5;
+     const lv=cl.map(p=>[p[0],p[1],surfY(p[0],p[1])+lift]);
+     for(const v of lv)pos.push(v[0],v[2],v[1]);
+     const emit=(ia,ib,ic,d)=>{
+      const va=lv[ia],vq=lv[ib],vc=lv[ic];
+      const gx=(va[0]+vq[0]+vc[0])/3,gz=(va[1]+vq[1]+vc[1])/3;
+      const gy=surfY(gx,gz)+lift;
+      if(d<WMAXD&&Math.abs((va[2]+vq[2]+vc[2])/3-gy)>WDEV){
+       lv.push([gx,gz,gy]);pos.push(gx,gy,gz);
+       const im=lv.length-1;
+       emit(ia,ib,im,d+1);emit(ib,ic,im,d+1);emit(ic,ia,im,d+1);
+      }else idx.push(vb+ia,vb+ib,vb+ic);};
+     for(let t=0;t<tris.length;t+=3)emit(tris[t],tris[t+1],tris[t+2],0);
+     vb+=lv.length;
+    }}
+   if(idx.length){const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+    g.setIndex(idx);
+    const mat=isWater?new THREE.MeshBasicMaterial({color:ccols[code]||'#A3D2F2',side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})
+     :new THREE.MeshBasicMaterial({color:ccols[code]||'#E8E8E8',side:THREE.DoubleSide});
+    const m=new THREE.Mesh(g,mat);m.name='colour-'+(cnames[code]||code);scene.add(m);}}
+  return true;});
  // ---- 道路：贴地路面带，只认真实等级与隧道字段（2026-12-21 按批准方案重做）----
  // 路面带的基本做法沿用此前版本：沿中心线向两侧展开，带的两侧顶点逐
  // 点取可见地形面 surfY 并只抬高约 2.2 米（0.0005029；2026-12-26
@@ -1922,8 +1824,8 @@ async function renderCity(i,seq,parts){
  // 洞口处收住、与地面上的路接上；没有隧道标记的道路整条贴地照旧。
  // 没有真实字段的道路（rh 缺失或该条无值）统一落进中性桶，按普通
  // 街道的细浅样式画，不猜档位、不冒充任何等级。十城分片已于
- // 2026-12-21 按 OSM 快照 2026-12-20 重新提取并写入 rh/rt（逐城条
- // 数与隧道统计见看板「道路等级与隧道」一节），本节画法直接按真实
+ // 2026-12-21 按 OSM 快照 2026-12-20 重新提取并写入 rh/rt，
+ // 本节画法直接按真实
  // 等级分档、按真实标记藏隧道段。
  deferred.push(async()=>{const RHW=[0.00105,0.00145,0.00185,0.00225,0.00265];
   const RCOL=[0xe4e9ee,0xdae0e6,0xcfd7de,0xc3ccd5,0xb6c1cc];
@@ -2391,7 +2293,7 @@ async function renderCity(i,seq,parts){
   for(let __bi=0;__bi<__list.length;__bi++){const bi=__list[__bi];const b=c.b[bi];
    if(__bi>0&&(__bi&127)===0&&!await __tick())return false;
    if(lmSet.has(bi)||lmCullSet.has(bi))continue;
-   if(b[1]==null)continue; // 无高度的占位（原高度 ≥200 米）：只记位置、不立楼；原高度 <200 米的占位保留原高度、照常立楼（见看板专节）
+   if(b[1]==null)continue; // 无高度的占位（原高度 ≥200 米）：只记位置、不立楼；原高度 <200 米的占位保留原高度、照常立楼
    // 北京原 6 栋 633 米记录已于 2026-12-21 核实为假（北京建成最高为
    // 中国尊 528 米）、并在核实全部完成后从分片中删除，此处不再需要
    // 任何按高度跳过绘制的临时处理。
@@ -3312,40 +3214,21 @@ function resetSandView(){
  sandApply();}
 /* ---------- 城市模型页 · 城市总览（2026-12-25 改版） ----------
  * 原全屏三维沙盘改为效果图式的总览版式：十座城市的卡片网格 +
- * 选中城市详情面板 + 底部汇总卡。卡片上的微缩模型图是预先借
+ * 选中城市详情面板。卡片上的微缩模型图是预先借
  * 项目自己的沙盘微缩模型（sand-mini 十城，含地标模型）离线渲
  * 好的固定图片（assets/citycard-<城市索引>.png），成图口径与
  * 此前打开本页时现渲的那段完全一致（同一取景、灯光、浅蓝底，
  * 蓝色圆盘底盘照旧），只是改成离线出图存成文件；打开本页直接
  * 贴图，不再渲染任何三维场景，本页只是普通 DOM 页面。地标显
  * 示/隐藏集合（__lmHidden）变化不再影响卡片图。
- * 卡片与详情数据一律取现行统计（DBSTATS）与地标登记
- * （__LMODELS），不写死任何数字；统计只在数据看板第一次打开
- * 时才计算，本页不触发计算：未算时建筑总数、最高建筑与底部
- * 汇总数字一律留空占位（版式不变、不显示假数字），统计失败
- * 的城标「未取得」；看板算过之后经 __statsFinish 钩子即时刷
- * 新本页，显示真实数字。 */
-let ovSel=-1,ovStatsHooked=false;
+ * 卡片与详情数据一律取地标登记（__LMODELS），不写死任何
+ * 数字。 */
+let ovSel=-1;
 function ovLmList(i){
  const reg=window.__LMODELS||{},out=[];
  for(const nm in reg){const sp=reg[nm];
   if(sp.city===i&&sp.mode!=='asset')out.push({name:nm,h:sp.h});}
  out.sort((a,b)=>b.h-a.h);return out;}
-function ovStatTxt(i,kind){
- const oc=__statsOutcome[i];
- if(oc==='fail')return '未取得';
- if(oc!=='ok')return '';
- const c=DBSTATS[i];
- if(kind==='count')return fmtN(c.count);
- if(kind==='road')return fmtN(c.roadKm)+' 公里';
- if(kind==='maxH')return fmtN(c.maxH)+' 米';
- return '';}
-function ovHookStats(){
- if(ovStatsHooked)return;ovStatsHooked=true;
- const orig=__statsFinish;
- __statsFinish=function(i,ok){orig(i,ok);if(sandOpen)ovRefresh();};
- if(typeof __countsPromise!=='undefined'&&__countsPromise)
-  __countsPromise.then(()=>{if(sandOpen)ovRefresh();});}
 const ovCardEls=[];
 function ovRenderCards(){
  const grid=document.getElementById('ovGrid');if(!grid)return;
@@ -3368,38 +3251,14 @@ function ovRenderCards(){
   const ce=ovCardEls[i];if(!ce)continue;
   ce.root.classList.toggle('sel',ovSel===i);
   ce.rows.innerHTML=
-   '<div class="ovRow"><span>建筑总数</span><b>'+ovStatTxt(i,'count')+'</b></div>'+
-   '<div class="ovRow"><span>地标数量</span><b>'+ovLmList(i).length+' 处</b></div>'+
-   '<div class="ovRow"><span>最高建筑</span><b>'+ovStatTxt(i,'maxH')+'</b></div>';}}
-function ovRenderSummary(){
- const el=document.getElementById('ovSummary');if(!el)return;
- let lmTot=0;for(let i=0;i<10;i++)lmTot+=ovLmList(i).length;
- const pend=[],fail=[];let tCount=0,tRoad=0,mx=null;
- for(let i=0;i<10;i++){const oc=__statsOutcome[i];
-  if(oc==='ok'){tCount+=DBSTATS[i].count;tRoad+=DBSTATS[i].roadKm;
-   if(!mx||DBSTATS[i].maxH>mx.maxH)mx=DBSTATS[i];}
-  else if(oc==='fail')fail.push(i);else pend.push(i);}
- /* 汇总口径：有城未算时数字留空占位（不用 0 或部分合计冒充
-  * 全量）；全部收尾但有城未取得时标「未取得」；十城都算出才
-  * 显示真实合计。 */
- const agg=pend.length?'':(fail.length?'未取得':null);
- const cards=[
-  ['城市数量','10','十座城市'],
-  ['建筑总数',agg===null?fmtN(tCount):agg,'十城合计'],
-  ['道路总长',agg===null?(fmtN(tRoad)+' 公里'):agg,'十城合计'],
-  ['地标总数',lmTot+' 处','已登记地标'],
-  ['最高建筑',agg===null?(fmtN(mx.maxH)+' 米'):agg,agg===null?(mx.name+' · 十城最高'):'']];
- el.innerHTML=cards.map(c=>'<div class="ovSum"><label>'+c[0]+'</label><b>'+c[1]+'</b><small>'+c[2]+'</small></div>').join('');}
+   '<div class="ovRow"><span>地标数量</span><b>'+ovLmList(i).length+' 处</b></div>';}}
 function ovRenderDetail(){
  const p=document.getElementById('ovDetail');if(!p)return;
  if(ovSel<0){p.classList.remove('open');return;}
  const i=ovSel;p.classList.add('open');
  document.getElementById('ovDName').textContent=CITY_META[i].name;
  document.getElementById('ovDStats').innerHTML=
-  '<div class="ovDStat"><span>建筑总数</span><b>'+ovStatTxt(i,'count')+'</b></div>'+
-  '<div class="ovDStat"><span>道路总长</span><b>'+ovStatTxt(i,'road')+'</b></div>'+
-  '<div class="ovDStat"><span>地标数量</span><b>'+ovLmList(i).length+' 处</b></div>'+
-  '<div class="ovDStat"><span>最高建筑</span><b>'+ovStatTxt(i,'maxH')+'</b></div>';
+  '<div class="ovDStat"><span>地标数量</span><b>'+ovLmList(i).length+' 处</b></div>';
  const lms=ovLmList(i);
  document.getElementById('ovDLmCount').textContent='共 '+lms.length+' 处';
  const list=document.getElementById('ovDLmList');list.innerHTML='';
@@ -3420,7 +3279,7 @@ async function ovOpenLm(name){
 function ovSelect(i){
  ovSel=(ovSel===i)?-1:i;
  ovRenderCards();ovRenderDetail();}
-function ovRefresh(){ovRenderCards();ovRenderSummary();if(ovSel>=0)ovRenderDetail();}
+function ovRefresh(){ovRenderCards();if(ovSel>=0)ovRenderDetail();}
 async function showSand(flyIn){
  const sd=document.getElementById('sand');if(!sd)return;
  document.getElementById('home').style.display='none';
@@ -3428,7 +3287,6 @@ async function showSand(flyIn){
  if(window.cslog)cslog('沙盘','打开城市模型');
  if(!window.THREE){try{await loadShard('assets/three.min.js');}catch(e){}}
  if(!window.__SANDMINI){try{await loadShard('assets/sand-mini.js');}catch(e){}}
- ovHookStats();
  ovRefresh();}
 function hideSandView(){
  if(window.cslog)cslog('沙盘','关闭城市模型');
@@ -3452,301 +3310,6 @@ document.getElementById('sandback').addEventListener('click',exitSand);
 addEventListener('resize',()=>{if(sandOpen&&sandRenderer){sandRenderer.setSize(innerWidth,innerHeight);
  sandCamera.aspect=innerWidth/innerHeight;sandCamera.updateProjectionMatrix();sandApply();}});
 
-/* ---------- 首页栋数（由分片数据统计）与数据看板 ---------- */
-/* DBSTATS：十城统计，全部字段一律在数据看板第一次打开时才在
- * 后台 Worker 里从分片数据运行时计算（见下方 computeCityStats
- * 与统计收尾段），本数组初始只是带
- * 城市名的空壳，算出一城回填一城；项目内不再有任何写死的统计数
- * 字，也不依赖项目外的补丁脚本。统计口径与城市视图完全一致：先
- * 对分片执行与进城加载相同的地标定位（__applyLandmarkRecords，
- * landmarks.js 唯一登记），建筑高度一律取定位后的生效高度——地
- * 标按规格高度计（如中信广场按 390.2 而非分片里的 297、武汉中心
- * 大厦按 443.1 而非 438），运行时新建的 20 条地标记录与占位补高
- * 的 2 栋一并计入；已核实（ver）为定位后高度标记=1 的实际栋数，不
- * 再用写死的逐城常数。道路字段（条数、总长、隧道、等级）与绿地
- * 字段同样逐条从分片现算：道路总长为逐段平面距离（本地坐标 1 单
- * 位 = 10 米）求和、隧道长为带隧道标记道路的全长求和、道路等级
- * 与渲染共用 roadTier 同一分档、地形最高点取基底高程网格最大值。
- * 质心口径与地标定位相同：轮廓全部存储点（含首尾闭合点）的均值。 */
-const DBSTATS=[];
-for(let __di=0;__di<10;__di++)DBSTATS.push({name:CITY_META[__di].name,count:0,closed:0,open:0,zero:0,syn:0,ver:0,est:0,withH:0,noH:0,maxH:0,avgH:0,ge:0,geAvg:0,bands:[0,0,0,0,0],dist:[0,0,0,0,0,0,0],dens:0,densLon:0,densLat:0,top3:[],tMax:0,roads:0,roadKm:0,tun:0,tunKm:0,tiers:[0,0,0,0,0],green:0});
-const FPSV={};
-function fmtN(n){return n.toLocaleString('en-US');}
-/* 统计单一数据源（2026-12-22 起）：数据看板的全部
- * 字段一律从城市分片数据自动算出，不再有任何手写数字。逐城取
- * 建筑分片原始字节（fetchBuf，与后台预下载、进城加载共用同一
- * 份缓存，不重复下载），按进城加载的同一口径解码并执行地标定
- * 位（__applyLandmarkRecords），再由 computeCityStats 对同一份
- * 数据逐条聚合出全部字段；基底高程经 ensureBase 解码、网格最
- * 大值即地形最高点。2026-12-23 起整套计算搬进解码 Worker 后台
- * 执行（见下方统计收尾段）：解码、地标定位与 computeCityStats
- * 在 Worker 内完成，高程最大值由高程 Worker 在解码同一遍循环
- * 里顺带得出，主线程只回填结果。算出一城即回填一城（CITY_META
- * 栋数、DBSTATS 全字段），首页与看板同源一致。某城分片一时取
- * 不到时该城保持空壳（不回退到任何静态值），进城加载成功后
- * loadCity 内的既有校正会再补上栋数。 */
-function computeCityStats(city,tMax){
- const b=city.b,cx=city.cx,cy=city.cy;
- const cosF=111320*Math.cos(cy*Math.PI/180)/10,latF=110574/10;
- const R6=v=>Math.round(v*1e6)/1e6,R1=v=>Math.round(v*10)/10;
- const count=b.length;
- let closed=0,zero=0,syn=0,ver=0,withH=0,sumH=0,maxH=0,ge=0,sumGe=0;
- const bands=[0,0,0,0,0],dist=[0,0,0,0,0,0,0];
- const cells=new Map();let dens=0,dCell=null;
- const cents=new Array(count);
- let skipped=0;
- for(let bi=0;bi<count;bi++){
-  const rec=b[bi],ring=rec[0]||[];
-  if(ring.length>1&&ring[0][0]===ring[ring.length-1][0]&&ring[0][1]===ring[ring.length-1][1])closed++;
-  let a2=0;
-  for(let k=0;k<ring.length;k++){const p=ring[k],q=ring[(k+1)%ring.length];a2+=p[0]*q[1]-q[0]*p[1];}
-  if(Math.abs(a2)<1e-9)zero++;
-  if(rec.length>=5&&rec[4]===1)syn++;
-  if(rec[3]===1)ver++;
-  const h=rec[1];
-  if(h!=null){withH++;sumH+=h;if(withH===1||h>maxH)maxH=h;
-   if(h>=200){ge++;sumGe+=h;bands[h<250?0:h<300?1:h<400?2:h<500?3:4]++;}
-   dist[h<20?0:h<50?1:h<100?2:h<150?3:h<200?4:5]++;}
-  /* 异常数据防护：轮廓为空或质心算不出有限值的记录在此明确
-   * 跳过并计数——不写入 cents、不进密度格、不参与 top3 排序，
-   * NaN/Inf 不向 dens/top3 传播。其余聚合（高度、闭合、零面积
-   * 等）在此之前已按原口径完成，正常记录的每一步与改前相同。 */
-  if(!ring.length){skipped++;cents[bi]=null;continue;}
-  let mx=0,my=0;
-  for(let k=0;k<ring.length;k++){mx+=ring[k][0];my+=ring[k][1];}
-  mx/=ring.length;my/=ring.length;
-  if(!isFinite(mx)||!isFinite(my)){skipped++;cents[bi]=null;continue;}
-  cents[bi]=[mx,my];
-  const key=Math.floor(mx/50)+':'+Math.floor(my/50),cv=(cells.get(key)||0)+1;
-  cells.set(key,cv);
-  if(cv>dens){dens=cv;dCell=[Math.floor(mx/50),Math.floor(my/50)];}}
- const noH=count-withH;dist[6]=noH;
- const idxs=[];
- for(let i2=0;i2<count;i2++)if(cents[i2])idxs.push(i2);
- idxs.sort((u,v)=>((b[v][1]==null?-1:b[v][1])-(b[u][1]==null?-1:b[u][1])));
- const top3=idxs.slice(0,3).map(i2=>[b[i2][1],R6(cx+cents[i2][0]/cosF),R6(cy+cents[i2][1]/latF)]);
- const R=city.r||[],RH=city.rh||[],RT=city.rt||{};
- let roadM=0;const tiers=[0,0,0,0,0];
- for(let li=0;li<R.length;li++){const ln=R[li];
-  for(let k=1;k<ln.length;k++)roadM+=Math.hypot(ln[k][0]-ln[k-1][0],ln[k][1]-ln[k-1][1])*10;
-  const t=roadTier(RH[li]);tiers[t>=0?4-t:4]++;}
- let tun=0,tunM=0;
- for(const k in RT){tun++;const ln=R[+k];if(!ln)continue;
-  for(let s2=1;s2<ln.length;s2++)tunM+=Math.hypot(ln[s2][0]-ln[s2-1][0],ln[s2][1]-ln[s2-1][1])*10;}
- return {count:count,closed:closed,open:count-closed,zero:zero,syn:syn,ver:ver,est:count-ver,
-  withH:withH,noH:noH,maxH:maxH,avgH:withH?R1(sumH/withH):0,ge:ge,geAvg:ge?R1(sumGe/ge):0,
-  bands:bands,dist:dist,dens:dens,
-  densLon:dCell?R6(cx+(dCell[0]+0.5)*50/cosF):0,densLat:dCell?R6(cy+(dCell[1]+0.5)*50/latF):0,
-  top3:top3,tMax:tMax,roads:R.length,roadKm:Math.round(roadM/1000),tun:tun,
-  tunKm:Math.round(tunM/100)/10,tiers:tiers,green:(city.g||[]).length,name:city.name,skipped:skipped};}
-/* 统计收尾（2026-12-25 改为看板触发）：统计不再随解析顺带计
- * 算——首页下载、解析、地形预生成与城市模型页都不触发统计；
- * 只在数据看板第一次打开时由 openBoard 调用 __statsKick，逐
- * 城经 __pipeStats 按同一口径计算（解码 Worker 内解压、解析、
- * 地标定位、computeCityStats，地形最高点取 ensureBase 带来的
- * max），主线程只收每城的统计小对象回填 DBSTATS，不再自己扫
- * 建筑、扫高程。算好的城缓存在 DBSTATS 里不重算，再开看板直
- * 接用；__countsPromise 在十城全部收尾（算完或失败）后完成。
- * 每城收尾时把结局记入 __statsOutcome（算出='ok'、失败
- * ='fail'）：看板打开即按当前结局出表，已算出的城出真实数
- * 字、未收尾的城标「计算中」、失败的城标「未取得」，此后每
- * 城收尾都重绘看板自动补数，不再等十城全部算完才一起出表。
- * Worker 不可用时该城回退主线程原口径计算（同一函数、同一数
- * 据，结果逐值一致）。 */
-let __countsReady=false;
-const __statsState=[0,0,0,0,0,0,0,0,0,0]; // 0 未开始 1 计算中 2 已收尾
-/* 每城统计结局（看板逐城出表用）：null 未收尾、'ok' 已算出真实数
- * 字、'fail' 统计失败未取得。与 __statsState 分开记：收尾不等于
- * 算出——失败城在看板上明确标「未取得」，不再以全零空壳冒充数
- * 据；未收尾的城标「计算中」，收尾后自动补上真实数字。 */
-const __statsOutcome=[null,null,null,null,null,null,null,null,null,null];
-let __boardLive=false; // 看板已打开过：此后每城收尾都触发看板重绘
-const __statsWaiters=[];
-const __statsPromises=[];
-for(let __si=0;__si<10;__si++)__statsPromises.push(new Promise(r=>{__statsWaiters[__si]=r;}));
-const __countsPromise=Promise.all(__statsPromises).then(()=>{__countsReady=true;});
-__countsPromise.then(()=>{if(window.cslog)cslog('统计','十城统计全部收尾');});
-function __statsFinish(i,ok){
- if(__statsState[i]===2)return;__statsState[i]=2;
- if(window.cslog)cslog('统计',(CITY_META[i]?CITY_META[i].name:i)+' 统计'+(ok?'完成':'未取得'));
- __statsOutcome[i]=ok?'ok':'fail';__statsWaiters[i]();
- if(__boardLive){try{buildBoard();}catch(e){}}}
-/* 统计计算入口：只由 openBoard 在数据看板第一次打开时调用
- * （__statsKicked 守门，只启动一次），逐城顺序计算——算出一
- * 城 __pipeStats 即经 __statsFinish 回填并触发看板重绘，看板
- * 逐城从「计算中」补上真实数字。地形最高点逐城经 ensureBase
- * 取（与此前解析遍同一来源、同一口径）。 */
-let __statsKicked=false;
-async function __statsKick(){
- if(__statsKicked)return;__statsKicked=true;
- if(window.cslog)cslog('统计','看板首次打开，启动十城统计计算');
- for(let i=0;i<10;i++){
-  if(__statsState[i]===2)continue;
-  __statsState[i]=1;
-  let tMax=0;
-  try{const base=await ensureBase(i);
-   if(base&&typeof base.max==='number')tMax=base.max;}catch(e){}
-  await __pipeStats(i,tMax);}}
-/* Power BI 风格图表（内联 SVG，数据与下方明细表同一批统计，口径一致） */
-function biCol(el,data,color,fmt){
- if(!el||!data.length)return;
- const W=560,H=218,PT=24,PB=22,mx=Math.max.apply(null,data.map(d=>d.v))||1;
- const bw=(W-16)/data.length;
- let s='<svg class="biChart" viewBox="0 0 '+W+' '+H+'" role="img">';
- for(let g=0;g<=4;g++){const y=PT+(H-PT-PB)*g/4;
-  s+='<line x1="8" y1="'+y+'" x2="'+(W-8)+'" y2="'+y+'" stroke="#EDEBE9" stroke-width="1"/>';}
- data.forEach((d,k)=>{
-  const h=(H-PT-PB)*d.v/mx,x=8+bw*k+bw*0.21,y=PT+(H-PT-PB)-h;
-  s+='<rect x="'+x.toFixed(1)+'" y="'+y.toFixed(1)+'" width="'+(bw*0.58).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+color+'"/>';
-  s+='<text x="'+(8+bw*k+bw/2).toFixed(1)+'" y="'+(y-6).toFixed(1)+'" font-size="13" fill="#605E5C" text-anchor="middle">'+fmt(d.v)+'</text>';
-  s+='<text x="'+(8+bw*k+bw/2).toFixed(1)+'" y="'+(H-6)+'" font-size="13" fill="#323130" text-anchor="middle">'+d.n+'</text>';});
- s+='</svg>';el.innerHTML=s;}
-function biBar(el,data,color,fmt){
- if(!el||!data.length)return;
- const W=560,LH=46,VW=86,rowH=25,H=data.length*rowH+6,mx=Math.max.apply(null,data.map(d=>d.v))||1;
- let s='<svg class="biChart" viewBox="0 0 '+W+' '+H+'" role="img">';
- data.forEach((d,k)=>{const y=3+k*rowH,w=(W-LH-VW)*d.v/mx;
-  s+='<text x="'+(LH-8)+'" y="'+(y+rowH/2+4)+'" font-size="13" fill="#323130" text-anchor="end">'+d.n+'</text>';
-  s+='<rect x="'+LH+'" y="'+(y+3)+'" width="'+Math.max(1,w).toFixed(1)+'" height="'+(rowH-7)+'" fill="'+color+'"/>';
-  s+='<text x="'+(LH+w+7).toFixed(1)+'" y="'+(y+rowH/2+4)+'" font-size="13" fill="#605E5C">'+fmt(d.v)+'</text>';});
- s+='</svg>';el.innerHTML=s;}
-function biDonut(el,parts,centerVal,centerLabel){
- if(!el||!parts.length)return;
- const total=parts.reduce((a,p)=>a+p.v,0)||1,R=64,C=2*Math.PI*R;let off=0,segs='';
- for(const p of parts){const frac=p.v/total;
-  if(frac>0)segs+='<circle cx="95" cy="95" r="'+R+'" fill="none" stroke="'+p.c+'" stroke-width="26" stroke-dasharray="'+(frac*C).toFixed(1)+' '+C.toFixed(1)+'" stroke-dashoffset="'+(-off*C).toFixed(1)+'" transform="rotate(-90 95 95)"/>';
-  off+=frac;}
- /* 环图直径随所在格子走（一页化改版）：读容器实际宽高定尺寸，
-  * 给右侧图例留约 198px；看板未打开时后台重绘量不到容器，
-  * 回退原来的 190。图例文字与数字口径不变。 */
- const cw=el.clientWidth||0,ch=el.clientHeight||0;
- let D=190;
- if(cw>0&&ch>0)D=Math.max(92,Math.min(190,ch-6,cw-198));
- else if(cw>0)D=Math.max(92,Math.min(190,cw-198));
- const legend=parts.map(p=>'<div style="display:flex;align-items:center;gap:6px;margin:2px 0;font-size:11.5px;color:#47617A;white-space:nowrap"><span style="width:10px;height:10px;border-radius:2px;background:'+p.c+';flex:none"></span>'+p.n+'<b style="color:#201F1E">'+fmtN(p.v)+'</b><span style="color:#A19F9D">'+(p.v/total*100).toFixed(1)+' %</span></div>').join('');
- el.innerHTML='<div class="biDonut" style="display:flex;gap:12px;align-items:center;flex-wrap:nowrap;height:100%"><svg width="'+D+'" height="'+D+'" viewBox="0 0 190 190" role="img" style="flex:none"><circle cx="95" cy="95" r="'+R+'" fill="none" stroke="#F3F2F1" stroke-width="26"/>'+segs+'<text x="95" y="92" font-size="21" font-weight="700" fill="#201F1E" text-anchor="middle">'+centerVal+'</text><text x="95" y="112" font-size="12" fill="#A19F9D" text-anchor="middle">'+centerLabel+'</text></svg><div class="biLegend">'+legend+'</div></div>';}
-function buildBoard(){const tb=document.getElementById('dbT1');if(!tb)return;__boardLive=true;
- const order=[1,2,3,4,5,0,6,9,8,7];
- /* 逐城出表（本次改动）：已算出的城立即出真实数字；未收尾的城
-  * 在它自己的行上标「计算中」，收尾后由 __statsFinish 触发重
-  * 绘自动补上；统计失败的城标「未取得」。合计行、KPI 与合计类
-  * 图表是十城合计，只在十城全部算出后按原口径出数，未齐时同
-  * 样标「计算中」/「未取得」，不拿部分合计或全零冒充十城数字。
-  * 统计口径、公式与数据来源不变，十城全部算出后每一项数字与
-  * 改前逐项一致。本函数可重入：每次调用先清空各表再按当前结
-  * 局重绘，看板打开期间随各城收尾逐次刷新。 */
- const pend=order.filter(i=>__statsOutcome[i]==null);
- const fail=order.filter(i=>__statsOutcome[i]==='fail');
- const allDone=pend.length===0&&fail.length===0;
- const aggTxt=pend.length?'计算中':'未取得';
- const S=order.filter(i=>__statsOutcome[i]==='ok').map(i=>DBSTATS[i]);
- const T={};['count','closed','open','zero','syn','ver','est','withH','noH','ge','roads','roadKm','tun','green'].forEach(k=>{T[k]=S.reduce((a,c)=>a+c[k],0);});
- T.tunKm=Math.round(S.reduce((a,c)=>a+c.tunKm,0)*10)/10;
- T.avgH=T.withH?(S.reduce((a,c)=>a+c.avgH*c.withH,0)/T.withH).toFixed(1):'0';
- T.geAvg=T.ge?(S.reduce((a,c)=>a+c.geAvg*c.ge,0)/T.ge).toFixed(1):'0';
- const tBands=[0,0,0,0,0],tDist=[0,0,0,0,0,0,0],tTiers=[0,0,0,0,0];
- for(const c of S){for(let k=0;k<5;k++){tBands[k]+=c.bands[k];tTiers[k]+=c.tiers[k];}for(let k=0;k<7;k++)tDist[k]+=c.dist[k];}
- const row=(tbId,cells)=>{const t=document.getElementById(tbId);if(!t)return;const tr=document.createElement('tr');
-  tr.innerHTML=cells.map(c=>'<td data-l="'+c[1]+'">'+(c[2]?'<b>'+c[0]+'</b>':c[0])+'</td>').join('');t.appendChild(tr);};
- const srow=(tbId,name,txt,nc)=>{const t=document.getElementById(tbId);if(!t)return;const tr=document.createElement('tr');
-  tr.innerHTML='<td data-l="城市"><b>'+name+'</b></td><td data-l="状态" colspan="'+(nc-1)+'">'+txt+'</td>';t.appendChild(tr);};
- ['dbT1','dbT2','dbT3','dbT4','dbT5','dbT6','dbT7','dbT8'].forEach(id=>{const t=document.getElementById(id);if(t)t.innerHTML='';});
- for(const idx of order){const c=DBSTATS[idx];
-  if(__statsOutcome[idx]!=='ok'){const txt=__statsOutcome[idx]==='fail'?'未取得':'计算中';
-   srow('dbT1',c.name,txt,9);srow('dbT2',c.name,txt,7);srow('dbT3',c.name,txt,9);
-   srow('dbT4',c.name,txt,8);srow('dbT5',c.name,txt,6);srow('dbT6',c.name,txt,7);srow('dbT7',c.name,txt,4);continue;}
-  row('dbT1',[[c.name,'城市',1],[fmtN(c.count),'建筑（栋）'],[fmtN(c.syn),'合成占位'],[c.ge,'200 米及以上'],[c.maxH,'最高（米）'],[c.avgH,'平均高度（米）'],[c.ver,'已核实'],[fmtN(c.est),'估算'],[fmtN(c.dens),'最密 500 米格（栋）']]);
-  row('dbT2',[[c.name,'城市',1],[fmtN(c.roads),'道路（条）'],[fmtN(c.roadKm),'道路总长（公里）'],[fmtN(c.tun),'隧道（条）'],[fmtN(c.tunKm),'隧道长（公里）'],[fmtN(c.green),'绿地轮廓'],[fmtN(c.tMax),'地形最高点（米）']]);
-  row('dbT3',[[c.name,'城市',1],[fmtN(c.dist[0]),'20 米以下'],[fmtN(c.dist[1]),'20–49 米'],[fmtN(c.dist[2]),'50–99 米'],[fmtN(c.dist[3]),'100–149 米'],[fmtN(c.dist[4]),'150–199 米'],[c.dist[5],'200 米及以上'],[c.dist[6],'无高度'],[fmtN(c.count),'合计']]);
-  row('dbT4',[[c.name,'城市',1],[c.bands[0],'200–249 米'],[c.bands[1],'250–299 米'],[c.bands[2],'300–399 米'],[c.bands[3],'400–499 米'],[c.bands[4],'500 米以上'],[c.ge,'合计'],[c.geAvg,'平均高度（米）']]);
-  row('dbT5',[[c.name,'城市',1],[fmtN(c.count),'建筑（栋）'],[fmtN(c.closed),'首尾闭合'],[fmtN(c.open),'未显式闭合'],[c.zero,'零面积'],[(c.closed/c.count*100).toFixed(2)+' %','闭合率']]);
-  row('dbT6',[[c.name,'城市',1],[fmtN(c.tiers[0]),'高速公路'],[fmtN(c.tiers[1]),'国道干线'],[fmtN(c.tiers[2]),'城市主干道'],[fmtN(c.tiers[3]),'次干道'],[fmtN(c.tiers[4]),'支路及其他'],[fmtN(c.roads),'合计']]);
-  row('dbT7',[[c.name,'城市',1],[fmtN(c.dens),'最密格（栋）'],[c.densLon.toFixed(6),'格中心经度'],[c.densLat.toFixed(6),'格中心纬度']]);}
- if(allDone){
- document.getElementById('dbF1').innerHTML='<td data-l="城市"><b>合计</b></td><td data-l="建筑（栋）"><b>'+fmtN(T.count)+'</b></td><td data-l="合成占位"><b>'+fmtN(T.syn)+'</b></td><td data-l="200 米及以上"><b>'+T.ge+'</b></td><td data-l="最高（米）"></td><td data-l="平均高度（米）"><b>'+T.avgH+'</b></td><td data-l="已核实"><b>'+T.ver+'</b></td><td data-l="估算"><b>'+fmtN(T.est)+'</b></td><td data-l="最密 500 米格（栋）"></td>';
- document.getElementById('dbF2').innerHTML='<td data-l="城市"><b>合计</b></td><td data-l="道路（条）"><b>'+fmtN(T.roads)+'</b></td><td data-l="道路总长（公里）"><b>'+fmtN(T.roadKm)+'</b></td><td data-l="隧道（条）"><b>'+fmtN(T.tun)+'</b></td><td data-l="隧道长（公里）"><b>'+fmtN(T.tunKm)+'</b></td><td data-l="绿地轮廓"><b>'+fmtN(T.green)+'</b></td><td data-l="地形最高点（米）"></td>';
- document.getElementById('dbF3').innerHTML='<td data-l="城市"><b>合计</b></td>'+tDist.map((v,k)=>'<td data-l="'+['20 米以下','20–49 米','50–99 米','100–149 米','150–199 米','200 米及以上','无高度'][k]+'"><b>'+fmtN(v)+'</b></td>').join('')+'<td data-l="合计"><b>'+fmtN(T.count)+'</b></td>';
- document.getElementById('dbF4').innerHTML='<td data-l="城市"><b>合计</b></td>'+tBands.map((v,k)=>'<td data-l="'+['200–249 米','250–299 米','300–399 米','400–499 米','500 米以上'][k]+'"><b>'+v+'</b></td>').join('')+'<td data-l="合计"><b>'+T.ge+'</b></td><td data-l="平均高度（米）"><b>'+T.geAvg+'</b></td>';
- document.getElementById('dbF5').innerHTML='<td data-l="城市"><b>合计</b></td><td data-l="建筑（栋）"><b>'+fmtN(T.count)+'</b></td><td data-l="首尾闭合"><b>'+fmtN(T.closed)+'</b></td><td data-l="未显式闭合"><b>'+fmtN(T.open)+'</b></td><td data-l="零面积"><b>'+T.zero+'</b></td><td data-l="闭合率"><b>'+(T.closed/T.count*100).toFixed(2)+' %</b></td>';
- document.getElementById('dbF6').innerHTML='<td data-l="城市"><b>合计</b></td>'+tTiers.map((v,k)=>'<td data-l="'+['高速公路','国道干线','城市主干道','次干道','支路及其他'][k]+'"><b>'+fmtN(v)+'</b></td>').join('')+'<td data-l="合计"><b>'+fmtN(T.roads)+'</b></td>';}
- else{const ff=(fid,nc)=>{const t=document.getElementById(fid);if(t)t.innerHTML='<td data-l="城市"><b>合计</b></td><td data-l="状态" colspan="'+nc+'"><b>'+aggTxt+'</b></td>';};
-  ff('dbF1',8);ff('dbF2',6);ff('dbF3',8);ff('dbF4',7);ff('dbF5',5);ff('dbF6',6);}
- const t8=document.getElementById('dbT8');
- if(t8){if(allDone){
-  const tops=[];for(const c of DBSTATS)for(const t of c.top3)tops.push([c.name,t[0],t[1],t[2]]);
-  tops.sort((a,b)=>b[1]-a[1]);
-  tops.slice(0,12).forEach((t,k)=>{const tr=document.createElement('tr');
-   tr.innerHTML='<td data-l="排名">'+(k+1)+'</td><td data-l="城市"><b>'+t[0]+'</b></td><td data-l="高度（米）">'+t[1]+'</td><td data-l="经度">'+t[2].toFixed(6)+'</td><td data-l="纬度">'+t[3].toFixed(6)+'</td>';t8.appendChild(tr);});}
- else{const tr=document.createElement('tr');
-  tr.innerHTML='<td data-l="状态" colspan="5">'+aggTxt+'</td>';t8.appendChild(tr);}}
- const kpi=document.getElementById('dbKpis');
- if(kpi){if(allDone){const mxC=DBSTATS.reduce((a,c)=>c.maxH>a.maxH?c:a,DBSTATS[0]);
-  const cards=[['建筑总数',fmtN(T.count),'真实 '+fmtN(T.count-T.syn)+' · 占位 '+fmtN(T.syn)],
-   ['200 米及以上',fmtN(T.ge),'占全部建筑 '+(T.ge/T.count*100).toFixed(3)+' %'],
-   ['高度已核实',fmtN(T.ver),'估算 '+fmtN(T.est)+' 栋'],
-   ['道路总长',fmtN(T.roadKm)+' 公里',fmtN(T.roads)+' 条道路'],
-   ['隧道',fmtN(T.tun)+' 条','总长 '+fmtN(T.tunKm)+' 公里'],
-   ['绿地轮廓',fmtN(T.green),'十城合计'],
-   ['最高建筑',fmtN(mxC.maxH)+' 米',mxC.name+' · 200 米及以上 '+fmtN(mxC.ge)+' 栋']];
-  kpi.innerHTML=cards.map(c=>'<div class="dbKpi"><label>'+c[0]+'</label><b>'+c[1]+'</b><small>'+c[2]+'</small></div>').join('');}
- else{const names=(pend.length?pend:fail).map(i=>DBSTATS[i].name).join('、');
-  const cards=[['建筑总数',aggTxt,names],['200 米及以上',aggTxt,names],['高度已核实',aggTxt,names],
-   ['道路总长',aggTxt,names],['隧道',aggTxt,names],['绿地轮廓',aggTxt,names],['最高建筑',aggTxt,names]];
-  kpi.innerHTML=cards.map(c=>'<div class="dbKpi"><label>'+c[0]+'</label><b>'+c[1]+'</b><small>'+c[2]+'</small></div>').join('');}}
- const PAL=['#0B63FF','#2E9BFF','#744EC2','#12A594','#E66C37','#E044A7','#8A94A6'];
- const note=el=>{if(!el)return;
-  if(pend.length){const d=document.createElement('div');d.className='dbStatNote';d.textContent='计算中：'+pend.map(i=>DBSTATS[i].name).join('、');el.appendChild(d);}
-  if(fail.length){const d=document.createElement('div');d.className='dbStatNote';d.textContent='未取得：'+fail.map(i=>DBSTATS[i].name).join('、');el.appendChild(d);}};
- const wait=el=>{if(el)el.innerHTML='<div class="dbStatWait">'+aggTxt+'</div>';};
- const chB=document.getElementById('chBuild');
- if(S.length)biCol(chB,S.map(c=>({n:c.name,v:c.count})),'#0B63FF',fmtN);else wait(chB);note(chB);
- const chR=document.getElementById('chRoad');
- if(S.length)biBar(chR,S.map(c=>({n:c.name,v:c.roadKm})),'#2E9BFF',v=>fmtN(v)+' 公里');else wait(chR);note(chR);
- const chDi=document.getElementById('chDist');
- if(allDone)biDonut(chDi,
-  ['20 米以下','20–49 米','50–99 米','100–149 米','150–199 米','200 米及以上','无高度'].map((n,k)=>({n:n,v:tDist[k],c:PAL[k]})),
-  fmtN(T.count),'全部建筑');else wait(chDi);
- const chT=document.getElementById('chTall');
- if(S.length)biBar(chT,S.map(c=>({n:c.name,v:c.ge})),'#744EC2',v=>fmtN(v)+' 栋');else wait(chT);note(chT);
- const chM=document.getElementById('chMax');
- if(S.length)biCol(chM,S.map(c=>({n:c.name,v:c.maxH})),'#12A594',v=>fmtN(v)+' 米');else wait(chM);note(chM);
- const chTi=document.getElementById('chTier');
- if(allDone)biDonut(chTi,
-  ['高速公路','国道干线','城市主干道','次干道','支路及其他'].map((n,k)=>({n:n,v:tTiers[k],c:PAL[k]})),
-  fmtN(T.roads),'全部道路');else wait(chTi);
- const chDe=document.getElementById('chDens');
- if(S.length)biBar(chDe,S.map(c=>({n:c.name,v:c.dens})),'#E66C37',v=>fmtN(v)+' 栋');else wait(chDe);note(chDe);
- const chV=document.getElementById('chVer');
- if(allDone)biDonut(chV,
-  [{n:'已核实',v:T.ver,c:'#0B63FF'},{n:'估算',v:T.est,c:'#B7791F'}],
-  fmtN(T.count),'全部建筑');else wait(chV);}
-
-/* 数据看板：独立整页（与首页、城市视图同级），整页切换、带返回 */
-const boardBtn=document.getElementById('boardBtn'),boardPage=document.getElementById('boardPage');
-function openBoard(){document.getElementById('home').style.display='none';
- boardPage.style.display='block';boardPage.scrollTop=0;
- if(window.cslog)cslog('看板','打开数据看板');
- /* 统计只在看板第一次打开时才计算：先按当前结局出表（未算的
-  * 城标「计算中」），随即经 __statsKick 启动逐城计算，此后每
-  * 城收尾由 __statsFinish 触发重绘，数字逐城补上；算完留在内
-  * 存，再开看板直接出真实数字、不重算。看板栋数全部来自运行
-  * 时统计，没有任何静态值。 */
- buildBoard();
- __statsKick();}
-function closeBoard(){boardPage.style.display='none';
- if(window.cslog)cslog('看板','关闭数据看板，返回主页');
- const h=document.getElementById('home');h.style.display='';
- if(window.__resetHomeMap)window.__resetHomeMap();}
-if(boardBtn&&boardPage)boardBtn.addEventListener('click',openBoard);
-const boardBack=document.getElementById('boardBack');
-if(boardBack)boardBack.addEventListener('click',closeBoard);
-/* 窗口尺寸变化时看板若开着就重绘一遍（一页化改版）：环图直径
- * 与图表格子都按容器实际尺寸走，缩放窗口后要跟上新尺寸。 */
-let __boardResizeT=null;
-window.addEventListener('resize',()=>{
- if(!boardPage||boardPage.style.display==='none')return;
- clearTimeout(__boardResizeT);
- __boardResizeT=setTimeout(()=>{try{buildBoard();}catch(e){}},180);});
 /* ---------- 地标模块（城市模型页 · 沙盘） ----------
  * 入口在沙盘左上角 HUD 的「地标」按钮。模块只管地标本身：不按城
  * 市分组、不跳进城市。名单一律在打开时从 landmarks.js 的唯一登
